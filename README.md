@@ -1,9 +1,9 @@
 # R3PLAY by EmptiedBankz
 **A replay mod for Nuclear Option.** Record your missions, then watch them again from any angle.
 
-[![Watch the R3PLAY video](media/preview.gif)](../../releases/latest/download/R3PLAY-hype-edit.mp4)
+![R3PLAY preview](media/preview.gif)
 
-[**Download the latest version**](../../releases/latest) | [**Get the full video**](../../releases/latest/download/R3PLAY-hype-edit.mp4)
+[**Download the latest version**](../../releases/latest)
 
 ## Features
 - Record with one key in single player or on **any server you can join**, then watch it from the main menu
