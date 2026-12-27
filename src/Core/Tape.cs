@@ -119,6 +119,19 @@ namespace R3.Core
             }
             return next ?? last;
         }
+        public void EndWeapons()
+        {
+            foreach (Moment m in Moments)
+                if (m.Kind == MomentKind.Blast && Actors.TryGetValue(m.ActorId, out Actor hit) && hit.Kind == ActorKind.Missile && m.Time < hit.Gone) hit.Gone = m.Time;
+            foreach (Actor a in Actors.Values)
+            {
+                if (a.Kind != ActorKind.Missile || a.Body.Count < 2) continue;
+                int i = a.Body.Count - 1;
+                while (i > 0 && (a.Body[i].Position - a.Body[i - 1].Position).Length < 3 * (a.Body[i].Time - a.Body[i - 1].Time)) i--;
+                float still = a.Body[i].Time;
+                if (still > a.Born && System.Math.Min(a.Gone, a.Body.End) - still > 1) a.Gone = still;
+            }
+        }
         public int WatchedAt(float time)
         {
             int id = Watches.Count > 0 ? Watches[0].Actor : -1;

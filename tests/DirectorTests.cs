@@ -50,6 +50,52 @@ static class DirectorTests
         return film.TrueForAll(s => s.End > s.Start);
     }
 
+    static void Miss(Action<string, bool> check)
+    {
+        var rules = new DirectorRules { Rest = 30, Weapons = true, Shooters = true };
+        var burst = new Vec(14000, 1500, 0);
+        List<Scene> Film(byte surface, Vec end, int target, int seed, float targetGone = 999)
+        {
+            var t = new Tape { Length = 100 };
+            Unit(t, 1, ActorKind.Aircraft, "A", 0, 999, Jet);
+            Unit(t, 2, ActorKind.Vehicle, "B", 0, targetGone, s => new Vec(20000, 0, 3000));
+            Unit(t, 3, ActorKind.Aircraft, "B", 0, 999, s => new Vec(14000, 1500, 100));
+            Weapon(t, 10, "A", 1, target, 30, 45, s => Between(Jet(30), end, 30, 45, s), surface: surface);
+            t.EndWeapons();
+            return Director.Plan(t, 1, rules, seed);
+        }
+        bool back = true, whole = true, seen = true, ground = true, near = true, decoyed = true, unaimed = true;
+        for (int seed = 0; seed < 200; seed++)
+        {
+            List<Scene> film = Film(1, burst, 2, seed);
+            whole &= Whole(film, 0, 100);
+            back &= !film.Exists(s => s.Angle == Angle.Impact) && film[Director.At(film, 45.5f)].Actor == 1;
+            seen &= film[Director.At(film, 45.2f)].Actor == 10;
+            ground &= Film(5, new Vec(19000, 0, 3000), 2, seed).Exists(s => s.Angle == Angle.Impact);
+            near &= Film(1, new Vec(20000, 30, 3000), 2, seed).Exists(s => s.Angle == Angle.Impact) && Film(1, new Vec(20000, 100, 3000), 2, seed, 45.5f).Exists(s => s.Angle == Angle.Impact);
+            film = Film(1, burst, 3, seed);
+            decoyed &= film.TrueForAll(s => s.Actor != 3) && film[Director.At(film, 45.5f)].Actor == 1;
+            unaimed &= !Film(1, burst, -1, seed).Exists(s => s.Angle == Angle.Impact);
+        }
+        check("a miss in the air never zooms out", back && unaimed);
+        check("a miss shows its explosion, then returns at once", seen && whole);
+        check("a missile that passes an aircraft does not chase it", decoyed);
+        check("ground hits and air bursts over the target still zoom out", ground && near);
+
+        var o = new Tape { Length = 60 };
+        Actor spent = Weapon(o, 1, "A", -1, -1, 0, 10, s => new Vec(Math.Min(s, 10) * 200, 500, 0));
+        spent.Gone = 12;
+        Actor dud = Unit(o, 2, ActorKind.Missile, "A", 0, 999, s => new Vec(Math.Min(s, 20) * 200, 500 - Math.Min(s, 20) * 25, 0));
+        Actor sinking = Unit(o, 6, ActorKind.Missile, "A", 0, 999, s => new Vec(Math.Min(s, 20) * 200, s < 20 ? 500 - s * 25 : -(s - 20) * 2, 0));
+        Actor flying = Unit(o, 3, ActorKind.Missile, "A", 0, 999, s => new Vec(s * 200, 500, 0));
+        Actor waiting = Unit(o, 4, ActorKind.Missile, "A", 0, 999, s => new Vec(Math.Max(0, s - 5) * 200, 500, 0));
+        Actor parked = Unit(o, 5, ActorKind.Vehicle, "A", 0, 999, s => default);
+        o.EndWeapons();
+        check("a weapon is gone the moment it explodes", spent.Gone == 10);
+        check("a dud is gone once it lies still", Math.Abs(dud.Gone - 20) < 0.2f && Math.Abs(sinking.Gone - 20) < 0.2f);
+        check("weapons in flight and parked units stay", flying.Present(59) && waiting.Present(59) && parked.Present(59));
+    }
+
     internal static void Run(Action<string, bool> check)
     {
         Tape t = Battle();
@@ -97,6 +143,8 @@ static class DirectorTests
         foreach (Actor a in t.Actors.Values) if (a.Kind == ActorKind.Missile && a.Id != 15)
             same &= old.Actors[a.Id].Owner == a.Owner && Director.TargetOf(old, old.Actors[a.Id])?.Id == a.Aims[0].Target;
         check("older recordings: targets are worked out", same);
+
+        Miss(check);
 
         var file = new MemoryStream();
         var w = new TapeWriter(file, new Dictionary<string, string>());

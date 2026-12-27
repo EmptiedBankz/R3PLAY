@@ -284,6 +284,7 @@ namespace R3.Core
             }
             tape.Shots.Sort((a, b) => a.Time.CompareTo(b.Time));
             tape.Moments.Sort((a, b) => a.Time.CompareTo(b.Time));
+            tape.EndWeapons();
             foreach (Actor a in tape.Actors.Values) a.Bursts.Sort((x, y) => x.Start.CompareTo(y.Start));
             foreach (Actor a in tape.Actors.Values)
                 if (a.Own || tape.Version < 5 && a.Kind == ActorKind.Aircraft && Actor.Signed(a.Name)) a.Player = true;

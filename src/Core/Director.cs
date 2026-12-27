@@ -23,7 +23,7 @@ namespace R3.Core
     public static class Director
     {
         private const float BeforeShot = 3.5f, AfterShot = 2f, SameShooter = 75f;
-        private const float BeforeImpact = 1.8f, AfterImpact = 4.5f, BeforeAirHit = 0.6f, AfterAirHit = 5f;
+        private const float BeforeImpact = 1.8f, AfterImpact = 4.5f, BeforeAirHit = 0.6f, AfterAirHit = 5f, AfterMiss = 0.4f;
 
         public static List<Scene> Plan(Tape tape, int starId, DirectorRules rules, int seed)
         {
@@ -86,23 +86,25 @@ namespace R3.Core
                 float done = stop;
                 if (blasts.TryGetValue(weapon.Id, out Moment blast))
                 {
-                    bool close = target != null && (target.Body.At(blast.Time, true).Position - blast.Position).Length < 150;
-                    if (InAir(target))
+                    bool close = Reached(target, blast);
+                    if (!close && (InAir(target) || !Landed(blast)))
                     {
-                        follow.End = blast.Time;
-                        if (close && target.Gone > blast.Time + 1)
+                        follow.End = done = Math.Min(blast.Time + AfterMiss, tape.Length);
+                    }
+                    else if (InAir(target))
+                    {
+                        if (target.Gone > blast.Time + 1)
                         {
                             follow.End = blast.Time - BeforeAirHit;
                             done = Math.Min(Math.Min(blast.Time + AfterAirHit, target.Gone + 1), tape.Length);
                             hits.Add(new Scene { Start = Math.Max(weapon.Born, follow.End), End = done, Angle = Angle.Chase, Actor = target.Id, Other = weapon.Id, Roll = 1 });
                         }
-                        else if (close)
+                        else
                         {
                             done = Math.Min(blast.Time + 3, tape.Length);
                             hits.Add(Look(weapon, target, blast, Math.Max(weapon.Born, blast.Time - 1), done));
                             follow.End = hits[hits.Count - 1].Start;
                         }
-                        else done = blast.Time;
                     }
                     else
                     {
@@ -116,6 +118,16 @@ namespace R3.Core
             }
         }
 
+        private static bool Landed(Moment blast) => (blast.Surface & 6) != 0 || blast.Position.Y < 0.1f;
+
+        private static bool Reached(Actor target, Moment blast)
+        {
+            if (target == null) return false;
+            float far = (target.Body.At(blast.Time, true).Position - blast.Position).Length;
+            if (Landed(blast)) return far < 150;
+            return far < 25 + 6 * (float)Math.Pow(Math.Max(0, blast.Size), 1.0 / 3) || far < 150 && target.Gone >= blast.Time && target.Gone < blast.Time + 1;
+        }
+
         private static Scene Look(Actor weapon, Actor target, Moment blast, float from, float to) => new Scene
         { Start = from, End = to, Angle = Angle.Impact, Actor = weapon.Id, Other = target?.Id ?? -1, Spot = blast.Position, Size = blast.Size };
 
@@ -124,7 +136,7 @@ namespace R3.Core
             if (!blasts.TryGetValue(weapon.Id, out Moment blast)) return 0;
             Actor target = TargetOf(tape, weapon);
             if (target == null) return 1;
-            return (target.Body.At(blast.Time, true).Position - blast.Position).Length < 150 ? 3 : 1;
+            return Reached(target, blast) ? 3 : Landed(blast) ? 2 : 1;
         }
 
         private static void Threats(Tape tape, Actor star, List<Actor> all, List<Scene> hits, List<Scene> threats)
