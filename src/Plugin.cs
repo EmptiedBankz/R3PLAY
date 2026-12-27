@@ -12,7 +12,7 @@ namespace R3
     [BepInPlugin(Id, "R3PLAY by EmptiedBankz", Version)]
     public sealed class Plugin : BaseUnityPlugin
     {
-        public const string Id = "emptiedbankz.r3play", Version = "2.4.1";
+        public const string Id = "emptiedbankz.r3play", Version = "1.0.0";
         internal const string SupportPage = "https://ko-fi.com/emptiedbankz";
         internal static ManualLogSource Log;
         internal static Interface Ui;
