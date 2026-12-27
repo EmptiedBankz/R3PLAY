@@ -200,7 +200,7 @@ namespace R3.Ui
             c.Slider("Menu size", 0.7f, 1.5f, () => Settings.UiScale.Value, v => Settings.UiScale.Value = Mathf.Round(v * 20) / 20, v => (v * 100).ToString("0") + "%");
             c.Toggle("Hints", () => Settings.Hints.Value, v => { Settings.Hints.Value = v; if (!v) hintBox.gameObject.SetActive(false); });
             c.Title("About");
-            c.Note("R3PLAY " + Plugin.Version + " by MORD3X", 26);
+            c.Note("R3PLAY " + Plugin.Version + " by EmptiedBankz", 26);
         }
 
         private void KeysPage(Column c)

@@ -15,7 +15,7 @@ namespace R3.Ui
         { Name = name, Accent = Hex(accent), OnAccent = Hex(onAccent), Panel = Hex(panel, 0.96f), Button = Hex(button), Text = Hex(text), Dim = Color.Lerp(Hex(text), Hex(panel), 0.42f) };
         internal static readonly Theme[] All =
         {
-            Make("MORD3X", 0xFF6A2B, 0x140A05, 0x0C0D10, 0x2A2D33, 0xF2EFEA),
+            Make("R3PLAY", 0xFF6A2B, 0x140A05, 0x0C0D10, 0x2A2D33, 0xF2EFEA),
             Make("Crimson", 0xE5384F, 0xFFFFFF, 0x110B0D, 0x33252A, 0xF5ECEE),
             Make("Ice", 0x58C7F3, 0x04151D, 0x0A1015, 0x22303A, 0xE9F4F9),
             Make("Violet", 0x9D7BFF, 0x0E0820, 0x0E0C15, 0x2C2840, 0xF0EDFA),

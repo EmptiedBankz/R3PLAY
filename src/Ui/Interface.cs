@@ -114,8 +114,8 @@ namespace R3.Ui
             block.rectTransform.Pin(0, 0.5f, 18, 0, 46, 36);
             Kit.Text(block.transform, "R3", 24, t.OnAccent, TextAlignmentOptions.Midline, true);
             Kit.Text(bar, "PLAY", 27, t.Text, TextAlignmentOptions.MidlineLeft, true).rectTransform.Pin(0, 0.5f, 70, 0, 84, 40);
-            TextMeshProUGUI by = Kit.Text(bar, "BY MORD3X", 11, t.Dim);
-            by.characterSpacing = 8; by.rectTransform.Pin(0, 0.5f, 152, -3, 110, 20);
+            TextMeshProUGUI by = Kit.Text(bar, "BY EMPTIEDBANKZ", 10, t.Dim);
+            by.characterSpacing = 3; by.rectTransform.Pin(0, 0.5f, 152, -3, 126, 20);
             float x = 280, wide = Mathf.Clamp((1920 / builtScale - 390 - x) / 6, 90, 140);
             bool roomy = wide > 125;
             void Tab(Page which, Icon icon, string name)

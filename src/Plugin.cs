@@ -9,11 +9,10 @@ using Object = UnityEngine.Object;
 
 namespace R3
 {
-    [BepInPlugin(Id, "R3PLAY by MORD3X", Version)]
-    [BepInIncompatibility("com.mord3x.r3play")]
+    [BepInPlugin(Id, "R3PLAY by EmptiedBankz", Version)]
     public sealed class Plugin : BaseUnityPlugin
     {
-        public const string Id = "mord3x.r3play.engine", Version = "2.4.0";
+        public const string Id = "emptiedbankz.r3play", Version = "2.4.1";
         internal const string SupportPage = "https://ko-fi.com/emptiedbankz";
         internal static ManualLogSource Log;
         internal static Interface Ui;
@@ -24,10 +23,11 @@ namespace R3
             Log = Logger;
             Settings.Load(Config);
             Recorder = new Recorder();
-            foreach (Type hook in new[] { typeof(TracerFired), typeof(TracerLanded), typeof(MissileExploded), typeof(FireLit), typeof(VehicleWrecked), typeof(HouseDestroyed),
-                typeof(FlareDropped), typeof(SpecialFlareDropped), typeof(ChaffDropped), typeof(PuffPlayed), typeof(QuietMenus), typeof(NoTelemetry) })
+            int hooks = 0;
+            foreach (Type hook in AccessTools.GetTypesFromAssembly(typeof(Plugin).Assembly))
             {
-                try { new Harmony(Id).CreateClassProcessor(hook).Patch(); }
+                if (!hook.IsDefined(typeof(HarmonyPatch), false)) continue;
+                try { new Harmony(Id).CreateClassProcessor(hook).Patch(); hooks++; }
                 catch (Exception e) { Log.LogError($"Hook {hook.Name} did not fit this game version: {e.Message}"); }
             }
             var home = new GameObject("R3PLAY") { hideFlags = HideFlags.HideAndDontSave };
@@ -35,7 +35,7 @@ namespace R3
             Ui = home.AddComponent<Interface>();
             home.AddComponent<Early>();
             home.AddComponent<Late>();
-            Log.LogInfo($"R3PLAY {Version} ready. {Settings.Studio.Name} opens it, {Settings.Record.Name} records.");
+            Log.LogInfo($"R3PLAY {Version} ready. {Settings.Studio.Name} opens it, {Settings.Record.Name} records. {hooks} hooks on.");
         }
     }
 
