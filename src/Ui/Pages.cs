@@ -187,8 +187,8 @@ namespace R3.Ui
             c.Title("Recording");
             c.Toggle("Record head tracking", () => Settings.RecordHead.Value, v => Settings.RecordHead.Value = v, "Saves where you look in the cockpit: TrackIR, OpenTrack, Tobii or mouse");
             c.Toggle("Record every flight", () => Settings.AutoRecord.Value, v => Settings.AutoRecord.Value = v, "Starts by itself when you spawn in an aircraft");
-            string[] corners = { "Top left", "Top right", "Bottom left", "Bottom right", "Hidden" };
-            c.Choice("REC light", () => corners[Settings.RecCorner.Value], d => { Settings.RecCorner.Value = (Settings.RecCorner.Value + d + 5) % 5; Build(); });
+            string[] places = { "Top middle", "Top left", "Top right", "Bottom left", "Bottom right", "Hidden", "Moved by you" };
+            c.Choice("REC light", () => places[Settings.RecPlace.Value], d => { Settings.RecPlace.Value = Settings.RecPlace.Value == 6 ? d > 0 ? 0 : 5 : (Settings.RecPlace.Value + d + 6) % 6; PickRecSpot(); });
             c.Button("OPEN RECORDINGS FOLDER", () => { System.IO.Directory.CreateDirectory(Library.Folder); Application.OpenURL("file:///" + Library.Folder.Replace('\\', '/')); });
             c.Title("Playback");
             c.Slider("Skip buttons", 1, 60, () => Settings.SkipSeconds.Value, v => Settings.SkipSeconds.Value = Mathf.RoundToInt(v), v => v.ToString("0") + " s");

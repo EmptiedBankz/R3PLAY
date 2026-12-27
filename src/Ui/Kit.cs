@@ -81,6 +81,30 @@ namespace R3.Ui
         }
     }
 
+    internal sealed class Grab : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler, IPointerEnterHandler, IPointerExitHandler
+    {
+        internal Action<Vector2> Move;
+        internal Action Drop;
+        private bool held, moved;
+        private Vector2 offset;
+        public void OnPointerDown(PointerEventData e)
+        {
+            if (e.button != PointerEventData.InputButton.Left) return;
+            held = true; moved = false; offset = ((RectTransform)transform).anchoredPosition - Local(e.position);
+        }
+        public void OnDrag(PointerEventData e) { if (held) { moved = true; Move(Local(e.position) + offset); } }
+        public void OnPointerUp(PointerEventData e) { if (e.button == PointerEventData.InputButton.Left) End(); }
+        public void OnPointerEnter(PointerEventData e) => Plugin.Ui.ShowHint(this, "Drag to move");
+        public void OnPointerExit(PointerEventData e) => Plugin.Ui.HideHint(this);
+        private void OnDisable() { End(); if (Plugin.Ui != null) Plugin.Ui.HideHint(this); }
+        private void End() { if (held && moved) Drop(); held = moved = false; }
+        private Vector2 Local(Vector2 screen)
+        {
+            RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)transform.parent, screen, null, out Vector2 local);
+            return local;
+        }
+    }
+
     internal sealed class Slide : MonoBehaviour
     {
         internal bool Shown;
@@ -100,6 +124,7 @@ namespace R3.Ui
             at = Motion.Approach(at, Shown ? 1 : 0, Mathf.Min(0.05f, Time.unscaledDeltaTime), 0.3f);
             if (before != at) Apply();
         }
+        internal void Settle(Vector2 rest) { if (Rest != rest) { Rest = rest; Apply(); } }
         internal void Snap() { at = Shown ? 1 : 0; Apply(); }
         private void Apply()
         {

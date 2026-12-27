@@ -95,12 +95,11 @@ namespace R3.Ui
             overlay = Kit.Rect("Overlays", root).Fill();
             BuildFrame(overlay);
             BuildTags(overlay);
-            BuildRec();
             BuildData();
             BuildHeader();
             BuildDeck();
             BuildPanel();
-
+            BuildRec();
             BuildLaunch();
             BuildMessages();
         }
@@ -201,11 +200,18 @@ namespace R3.Ui
         private void BuildRec()
         {
             Theme t = Theme.Now;
-            int corner = Mathf.Min(Settings.RecCorner.Value, 3);
-            bool right = corner % 2 == 1, bottom = corner >= 2;
-            Image box = Kit.Box("REC", root, t.Panel, 8, false);
-            box.rectTransform.Pin(right ? 1 : 0, bottom ? 0 : 1, right ? -24 : 24, bottom ? 24 : -24, 150, 38);
-            recBox = Slide.On(box.rectTransform, new Vector2(0, bottom ? -60 : 60));
+            PickRecSpot();
+            Image box = Kit.Box("REC", root, t.Panel, 8);
+            box.rectTransform.Pin(0, 0, 0, 0, RecWidth, RecHeight);
+            recBox = Slide.On(box.rectTransform, new Vector2(0, 60));
+            recTop = 0;
+            var grab = box.gameObject.AddComponent<Grab>();
+            grab.Move = at =>
+            {
+                recX = Spot.Share(at.x, root.rect.width, RecWidth, recX);
+                recY = Spot.Share(at.y, root.rect.height - recTop, RecHeight, recY);
+            };
+            grab.Drop = () => { Settings.RecX.Value = recX; Settings.RecY.Value = recY; Settings.RecPlace.Value = 6; };
             Image dot = Kit.Box("Dot", box.transform, new Color(1, 0.16f, 0.16f), 0, false);
             dot.sprite = Art.Icon(Icon.Record);
             dot.rectTransform.Pin(0, 0.5f, 10, 0, 24, 24);
@@ -213,9 +219,33 @@ namespace R3.Ui
             recText.rectTransform.Fill(42, 0, 4, 0);
             box.gameObject.AddComponent<Live>().Tick = () =>
             {
+                box.raycastTarget = Cursor.visible;
                 recText.text = "REC " + Playhead.Clock(Plugin.Recorder.Elapsed);
                 dot.color = new Color(1, 0.16f, 0.16f, 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 4));
             };
+        }
+
+        private const float RecWidth = 150, RecHeight = 38;
+        private float recX, recY, recTop;
+
+        private void PickRecSpot()
+        {
+            int place = Settings.RecPlace.Value;
+            if (place == 6) { recX = Settings.RecX.Value; recY = Settings.RecY.Value; return; }
+            recX = place == 1 || place == 3 ? 0 : place == 2 || place == 4 ? 1 : 0.5f;
+            recY = place == 3 || place == 4 ? 0 : 1;
+        }
+
+        private void PlaceRec()
+        {
+            Rect area = root.rect;
+            recTop = rebuilt ? header.Shown ? HeaderHeight : 0 : Motion.Approach(recTop, header.Shown ? HeaderHeight : 0, Mathf.Min(0.05f, Time.unscaledDeltaTime), 0.3f);
+            var at = new Vector2(Spot.Place(recX, area.width, RecWidth), Spot.Place(recY, area.height - recTop, RecHeight));
+            recBox.Away = new Vector2(0, recY < 0.5f ? -60 : 60);
+            recBox.Settle(at);
+            float top = -HeaderHeight - 16, below = at.y - area.height;
+            bool clash = recBox.Shown && Mathf.Abs(at.x + RecWidth / 2 - area.width / 2) < (620 + RecWidth) / 2 && below < top && below + RecHeight > top - 46;
+            toast.Settle(new Vector2(0, clash ? below - 8 : top));
         }
 
         private void BuildMessages()
@@ -308,11 +338,12 @@ namespace R3.Ui
             dataBox.Shown = replay && visible && Settings.FlightData.Value;
             dataBox.Rest = new Vector2(24, deck.Shown ? DeckHeight + 16 : 24);
             launch.Shown = !shown && !busy && OnMenu;
-            recBox.Shown = Plugin.Recorder.Running && Settings.RecCorner.Value < 4 && !header.Shown;
+            recBox.Shown = Plugin.Recorder.Running && Settings.RecPlace.Value != 5;
             toast.Shown = Time.unscaledTime < toastUntil && !(hidden && replay);
             loading.Shown = busy && Stage.Doing.Length > 0;
             if (busy) loadingText.text = Stage.Doing;
             if (recordRoot.activeSelf == replay) recordRoot.SetActive(!replay);
+            PlaceRec();
             foreach (Slide s in new[] { header, panel, deck, dataBox, launch, recBox, toast, loading }) if (rebuilt) s.Snap(); else s.Tick();
             rebuilt = false;
             if (dataBox.gameObject.activeSelf) dataBox.GetComponent<RectTransform>().anchoredPosition = dataBox.Rest;

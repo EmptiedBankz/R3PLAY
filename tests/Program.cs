@@ -160,9 +160,18 @@ static class Program
         Check("bad rail file is empty", Rail.Load("junk\n1 2").Keys.Count == 0 && Rail.Load(null).Keys.Count == 0 && Rail.Load("R3RAIL 1\nNaN 1 1 1 1 1 1 1 1").Keys.Count == 0);
     }
 
+    static void Spots()
+    {
+        Check("REC starts at the top middle", Near(Spot.Place(0.5f, 1920, 150), 885) && Near(Spot.Place(1, 1080, 38), 1030));
+        Check("REC stays on screen", Spot.Place(Spot.Share(-500, 1920, 150, 0.5f), 1920, 150) == 12 && Near(Spot.Place(Spot.Share(9999, 1920, 150, 0.5f), 1920, 150), 1758));
+        Check("REC stays where it is dropped", Near(Spot.Place(Spot.Share(640, 1920, 150, 0.5f), 1920, 150), 640, 0.01f));
+        Check("REC keeps its edge when the screen changes", Near(Spot.Place(Spot.Share(1758, 1920, 150, 0.5f), 1280, 150), 1118));
+        Check("odd REC positions are safe", Spot.Share(5, 100, 150, 0.5f) == 0.5f && Spot.Share(float.NaN, 1920, 150, 0.5f) == 0.5f && Spot.Place(float.NaN, 1920, 150) == 12);
+    }
+
     static int Main()
     {
-        Motion(); Files(); Clock(); Rails(); DirectorTests.Run(Check); DetailTests.Run(Check);
+        Motion(); Files(); Clock(); Rails(); Spots(); DirectorTests.Run(Check); DetailTests.Run(Check);
         Console.WriteLine($"{passed} passed, {failed} failed");
         return failed;
     }

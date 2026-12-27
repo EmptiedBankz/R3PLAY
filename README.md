@@ -26,6 +26,8 @@ To remove the mod, delete `BepInEx/plugins/R3PLAY`. Your recordings are in `R3PL
 ## First recording
 Press **I** in a mission to start, and **I** again to stop. Go back to the main menu, press **F8**, open **Library** and click **WATCH**.
 
+A small **REC** light shows at the top middle while you record. To move it, open R3PLAY with **F8** during the recording and drag it with the mouse.
+
 ## Keys
 | Key | Action |
 |---|---|

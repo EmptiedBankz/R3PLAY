@@ -62,8 +62,8 @@ namespace R3
     internal static class Settings
     {
         internal static ConfigEntry<bool> AutoRecord, RecordHead, FollowHead, FlightData, Tracers, Blasts, Trails, NameTags, Hints;
-        internal static ConfigEntry<int> SkipSeconds, Theme, RecCorner;
-        internal static ConfigEntry<float> UiScale, LookSpeed, FlySpeed, Fov, Bars, Smoothing;
+        internal static ConfigEntry<int> SkipSeconds, Theme, RecPlace;
+        internal static ConfigEntry<float> UiScale, RecX, RecY, LookSpeed, FlySpeed, Fov, Bars, Smoothing;
         internal static ConfigEntry<bool> Thirds, DirectWeapons, DirectShooters;
         internal static ConfigEntry<int> DirectRest, PlaneLights;
         internal static ConfigEntry<bool> Marks, Fires, Ruins, Flares, Puffs, Screens, Sound, Lamps;
@@ -102,7 +102,9 @@ namespace R3
             Theme = file.Bind("Screen", "Colour theme", 0, new ConfigDescription("Index of the colour theme.", new AcceptableValueRange<int>(0, 5)));
             UiScale = file.Bind("Screen", "Menu size", 1f, new ConfigDescription("Size of the menus.", new AcceptableValueRange<float>(0.7f, 1.5f)));
             Motion = file.Bind("Screen", "Animations", "Smooth", "Smooth, Quick or Off.");
-            RecCorner = file.Bind("Screen", "REC light corner", 1, new ConfigDescription("0 top left, 1 top right, 2 bottom left, 3 bottom right, 4 hidden.", new AcceptableValueRange<int>(0, 4)));
+            RecPlace = file.Bind("Screen", "REC light place", 0, new ConfigDescription("0 top middle, 1 top left, 2 top right, 3 bottom left, 4 bottom right, 5 hidden, 6 where you dragged it.", new AcceptableValueRange<int>(0, 6)));
+            RecX = file.Bind("Screen", "REC light across", 0.5f, new ConfigDescription("Where you dragged the REC light: 0 left, 1 right.", new AcceptableValueRange<float>(0f, 1f)));
+            RecY = file.Bind("Screen", "REC light up", 1f, new ConfigDescription("Where you dragged the REC light: 0 bottom, 1 top.", new AcceptableValueRange<float>(0f, 1f)));
             Hints = file.Bind("Screen", "Hints", true, "Shows what a button does when you point at it.");
             Fov = file.Bind("Camera", "Zoom", 60f, new ConfigDescription("Field of view in degrees.", new AcceptableValueRange<float>(5f, 110f)));
             LookSpeed = file.Bind("Camera", "Look speed", 1f, new ConfigDescription("Mouse look speed.", new AcceptableValueRange<float>(0.1f, 4f)));
