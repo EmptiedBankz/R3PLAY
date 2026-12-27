@@ -120,18 +120,16 @@ namespace R3.Ui
                 ((RectTransform)Kit.IconButton(row, Icon.Close, () => { crew.Rail.RemoveAt(index); crew.Save(); FillPage(); }, "Remove this point", null, 16).transform).Pin(1, 0.5f, 0, 0, 40, 36);
             }
             c.Title("Follow");
-            int listed = 0;
-            foreach (Actor a in Stage.Current.Cast)
+            foreach (string name in Stage.Current.Tape.Players())
             {
-                if (a.Body.Count == 0 || a.Kind == ActorKind.Building || a.Kind == ActorKind.Other || a.Kind == ActorKind.Missile || listed++ >= 120) continue;
-                Actor actor = a;
-                Pad pad = Kit.Button(c.Next(34, 4), (a.Own ? "YOU  -  " : "") + a.Name + (a.Side.Length > 0 ? "  -  " + a.Side : ""), () =>
-                {
-                    if (!actor.Present(Head.Time)) Head.Jump(actor.Born + 0.1f);
-                    crew.Follow(actor.Id);
-                }, null, () => crew.TargetId == actor.Id, 15);
+                string pilot = name;
+                Actor a = Stage.Current.Tape.PlaneOf(pilot, Head.Time);
+                Pad pad = Kit.Button(c.Next(34, 4), (a.Own ? "YOU  -  " : "") + pilot + (a.Side.Length > 0 ? "  -  " + a.Side : ""), () => crew.FollowPlayer(pilot),
+                    null, () => crew.Target?.Player == true && crew.Target.Pilot == pilot, 15);
                 ((RectTransform)pad.transform).Fill();
             }
+            c.Note("To follow anything else, like a ground unit, click it on the map.", 28);
+            c.Button("OPEN THE MAP (" + Settings.MapKey.Name + ")", () => Stage.Current?.Map.Toggle(), "Opens the game's map. Click any unit to spectate it", true);
         }
 
         private static readonly (string name, float shape)[] Shapes = { ("Off", 0), ("1.85", 1.85f), ("2.00", 2f), ("2.39", 2.39f), ("2.76", 2.76f) };

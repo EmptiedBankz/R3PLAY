@@ -72,7 +72,7 @@ namespace R3
 
         internal static readonly List<KeyBind> Keys = new List<KeyBind>();
         internal static KeyBind Studio, Record, Hide, Marker, Play, Back, Forward, FrameBack, FrameForward, Slower, Faster, Reverse,
-            LoopIn, LoopOut, LoopOff, NextTarget, PreviousTarget, AddRail, BarsKey, LampsKey, SoundKey;
+            LoopIn, LoopOut, LoopOff, NextTarget, PreviousTarget, AddRail, BarsKey, LampsKey, SoundKey, MapKey;
         internal static readonly KeyBind[] Shots = new KeyBind[7];
 
         internal static void Load(ConfigFile file)
@@ -135,12 +135,19 @@ namespace R3
             LoopIn = Key(file, "Loop start", KeyCode.LeftBracket);
             LoopOut = Key(file, "Loop end", KeyCode.RightBracket);
             LoopOff = Key(file, "Clear loop", KeyCode.Backslash);
-            NextTarget = Key(file, "Next unit", KeyCode.PageDown);
-            PreviousTarget = Key(file, "Previous unit", KeyCode.PageUp);
+            NextTarget = Key(file, "Next player", KeyCode.PageDown);
+            PreviousTarget = Key(file, "Previous player", KeyCode.PageUp);
             AddRail = Key(file, "Add camera path point", KeyCode.K);
             BarsKey = Key(file, "Black bars on or off", KeyCode.B);
             LampsKey = Key(file, "Studio lights on or off", KeyCode.L);
-            SoundKey = Key(file, "Sound on or off", KeyCode.M);
+            MapKey = Key(file, "Open or close the map", KeyCode.M);
+            SoundKey = Key(file, "Sound on or off", KeyCode.N);
+            if (layout.Value < 3)
+            {
+                if (SoundKey.Entry.Value == KeyCode.M) SoundKey.Entry.Value = KeyCode.N;
+                layout.Value = 3;
+            }
+
             for (int i = 0; i < Shots.Length; i++) Shots[i] = Key(file, Game.CameraCrew.ShotNames[i] + " camera", KeyCode.Alpha1 + i);
         }
 

@@ -56,6 +56,7 @@ namespace R3.Game
             seat = new Seat { Crew = this };
             fov = Settings.Fov.Value;
             foreach (Actor a in stage.Cast) if (a.Body.Count > 0) { TargetId = a.Id; break; }
+            if (Target?.Own != true && stage.Tape.Actors.TryGetValue(stage.Tape.WatchedAt(0), out Actor seen) && seen.Body.Count > 0) TargetId = seen.Id;
             Rail = new Rail();
             try { string file = Library.RailFile(stage.File); if (File.Exists(file)) Rail = Rail.Load(File.ReadAllText(file)); }
             catch (Exception e) { Plugin.Log.LogWarning("Camera path not loaded: " + e.Message); }
@@ -79,18 +80,37 @@ namespace R3.Game
             fresh = true; flybySet = false; sceneAt = -1; lookYaw = lookPitch = 0;
         }
 
+        private void StayWithPlayer(float time)
+        {
+            Actor target = Target;
+            if (target?.Player != true || target.Present(time)) return;
+            Actor plane = stage.Tape.PlaneOf(target.Pilot, time);
+            if (plane != null && plane.Present(time)) Follow(plane.Id);
+        }
+
+        internal void FollowPlayer(string pilot)
+        {
+            Actor plane = stage.Tape.PlaneOf(pilot, stage.Head.Time);
+            if (plane == null) return;
+            if (!plane.Present(stage.Head.Time)) stage.Head.Jump(plane.Born + 0.1f);
+            Follow(plane.Id);
+        }
+
         internal void Follow(int id) { TargetId = id; fresh = true; flybySet = false; lookYaw = lookPitch = 0; }
 
         internal void Step(int direction)
         {
-            int count = stage.Cast.Count, at = stage.Cast.FindIndex(a => a.Id == TargetId);
+            System.Collections.Generic.List<string> players = stage.Tape.Players();
+            int count = players.Count, at = Target?.Player == true ? players.IndexOf(Target.Pilot) : direction > 0 ? -1 : 0;
             for (int i = 1; i <= count; i++)
             {
-                Actor a = stage.Cast[((at + direction * i) % count + count) % count];
-                if (a.Kind == ActorKind.Building || a.Kind == ActorKind.Other || !a.Present(stage.Head.Time) || a.Body.Count == 0) continue;
-                Follow(a.Id);
+                Actor plane = stage.Tape.PlaneOf(players[((at + direction * i) % count + count) % count], stage.Head.Time);
+                if (plane == null || plane.Id == TargetId || !plane.Present(stage.Head.Time)) continue;
+                Follow(plane.Id);
+                Plugin.Ui?.Say("Spectating " + plane.Pilot);
                 return;
             }
+            Plugin.Ui?.Say("No other player is flying now. Open the map to choose any unit.");
         }
 
         internal void AddKey()
@@ -120,6 +140,7 @@ namespace R3.Game
         {
             float delta = Mathf.Min(Time.unscaledDeltaTime, 0.1f), time = stage.Head.Time;
             if (jumps != stage.Head.Jumps) { jumps = stage.Head.Jumps; fresh = true; flybySet = false; }
+            StayWithPlayer(time);
             Actor target = Target;
             if (target != null && !target.Present(time))
                 foreach (Actor a in stage.Cast)

@@ -4,7 +4,8 @@
 [**Download the latest version**](../../releases/latest) | [Support me on Ko-fi](https://ko-fi.com/emptiedbankz)
 
 ## Features
-- Record a mission with one key and watch it from the main menu
+- Record a mission with one key, alone or on a server, and watch it from the main menu
+- Spectate anyone: pick a player from the list, or open the game's own map and click any unit
 - Pause, rewind, slow motion, reverse playback and loops
 - Free, orbit, chase, cockpit, flyby and path cameras
 - A **Director** camera that films your flight by itself: it follows your weapons to the target and shows enemies just before they fire
@@ -14,7 +15,7 @@
 
 ## Install
 1. Install [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) (the **win x64** version of 5.4, not 6) into your Nuclear Option folder. Start the game once, then close it.
-2. Download `R3PLAY-2.2.1.zip` from [Releases](../../releases/latest).
+2. Download `R3PLAY-2.4.0.zip` from [Releases](../../releases/latest).
 3. Open the zip and drag its `BepInEx` folder into your Nuclear Option folder. In Steam: right-click the game, **Manage**, **Browse local files**.
 4. Start the game. An **R3PLAY** button appears at the top right of the main menu.
 
@@ -35,11 +36,12 @@ Press **I** in a mission to start, and **I** again to stop. Go back to the main 
 | - / = | Slower / faster |
 | Backspace | Play backwards |
 | [ / ] / \ | Loop start / loop end / clear loop |
-| Page Down / Page Up | Next / previous unit |
+| M | Open or close the map, then click a unit to spectate it |
+| Page Down / Page Up | Next / previous player |
 | 1 to 7 | Free, Orbit, Chase, Cockpit, Flyby, Path, Director camera |
 | K | Add a camera path point |
 | F10 | Hide or show everything |
-| B / L / M | Black bars / studio lights / sound |
+| B / L / N | Black bars / studio lights / sound |
 | Hold right mouse | Look around |
 | Mouse wheel | Zoom, or free camera speed |
 | W A S D, Q / E, Shift | Move the free camera, down / up, faster |
@@ -48,7 +50,8 @@ The keys can be changed under **KEYS** in R3PLAY, except the mouse and free came
 
 ## Good to know
 - Made for Nuclear Option **0.35**. A game update can break it until R3PLAY is updated.
-- Recording in multiplayer has not been tested yet.
+- Recordings made on a server contain the names of the other players. Keep that in mind when you share one.
+- Mods that add aircraft or weapons can stop you from joining normal servers ("Incorrect version"). R3PLAY does not do that.
 - The radar screen in a replay is approximate. Jammer charge and the targeting and landing cameras are not recorded.
 
 ## Something broken?

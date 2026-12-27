@@ -16,6 +16,7 @@ namespace R3.Game
         private sealed class Watched
         {
             internal int Id;
+            internal string Pilot;
             internal Unit Unit;
             internal Transform Root;
             internal ActorKind Kind;
@@ -69,6 +70,7 @@ namespace R3.Game
                 Directory.CreateDirectory(folder);
                 File = Library.FreePath(folder, mission + " " + DateTime.Now.ToString("yyyy-MM-dd HH-mm"));
                 MapKey(out string mapType, out string mapPath);
+                Plugin.Log.LogInfo("Map: " + (mapPath.Length > 0 ? mapPath : "unknown"));
                 var info = new Dictionary<string, string>
                 {
                     ["mission"] = mission, ["mapType"] = mapType, ["map"] = mapPath,
@@ -136,11 +138,19 @@ namespace R3.Game
             return Stop();
         }
 
-        private static bool Changed(Watched w, float time)
+        private bool Changed(Watched w, float time)
         {
             if (time < w.NextLoad || !(w.Unit is Aircraft aircraft)) return false;
             w.NextLoad = time + 0.5f;
+            Sign(w, aircraft);
             return Load(aircraft) != w.Load || GameManager.IsLocalAircraft(aircraft) && !w.Own;
+        }
+
+        private void Sign(Watched w, Aircraft aircraft)
+        {
+            if (aircraft.Player == null || aircraft.unitName == null || aircraft.unitName == w.Pilot || !Actor.Signed(aircraft.unitName)) return;
+            w.Pilot = aircraft.unitName;
+            tape.Pilot(w.Id, w.Pilot);
         }
 
         private static int Load(Aircraft aircraft)
@@ -213,6 +223,7 @@ namespace R3.Game
                 }
                 tape.Actor(actor);
                 watched.Add(unit, w);
+                if (unit is Aircraft flown) Sign(w, flown);
                 try { w.More = Examine(w, time); }
                 catch (Exception e) { Plugin.Log.LogWarning($"No details for {definition.jsonKey}: {e.Message}\n{e.StackTrace}"); }
                 if (actor.Own) headActor = actor.Id;
@@ -370,7 +381,8 @@ namespace R3.Game
 
         private static void MapKey(out string type, out string path)
         {
-            NuclearOption.SceneLoading.MapKey? key = NetworkManagerNuclearOption.i.MapKey;
+            NuclearOption.SceneLoading.MapDetails loaded = NuclearOption.SceneLoading.MapLoader.i.CurrentDetails;
+            NuclearOption.SceneLoading.MapKey? key = loaded != null ? loaded.JsonKey : NetworkManagerNuclearOption.i.MapKey;
             type = key.HasValue ? ((byte)key.Value.Type).ToString() : "0";
             path = key.HasValue ? key.Value.Path ?? "" : "";
         }

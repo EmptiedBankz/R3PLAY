@@ -36,10 +36,12 @@ namespace R3.Game
         private readonly List<Burning> burning = new List<Burning>();
         private readonly List<Fixture> fixtures = new List<Fixture>();
         private int nextFire, puffs;
-        private float nextFires, nextFixtures, puffSecond;
+        private float nextFires, nextFixtures, puffSecond, nextWatch;
+        private int watching;
 
         private void BeginDetails()
         {
+            watching = -1; nextWatch = 0;
             nextFire = puffs = 0; nextFires = nextFixtures = puffSecond = 0;
             foreach (MapBuildingSet set in UnityEngine.Object.FindObjectsByType<MapBuildingSet>(FindObjectsSortMode.None))
                 for (int i = 0; i < set.buildingStates.Count; i++)
@@ -278,6 +280,17 @@ namespace R3.Game
 
         private void TickDetails(float time)
         {
+            if (time >= nextWatch)
+            {
+                nextWatch = time + 0.25f;
+                CameraStateManager cam = SceneSingleton<CameraStateManager>.i;
+                Unit star = cam != null ? cam.followingUnit : null;
+                if (star != null && watched.TryGetValue(star, out Watched w) && w.Id != watching && w.Kind != ActorKind.Missile && w.Kind != ActorKind.Building && w.Kind != ActorKind.Other)
+                {
+                    watching = w.Id;
+                    tape.Watch(new Watch { Time = time, Actor = w.Id });
+                }
+            }
             if (time >= nextFires)
             {
                 nextFires = time + 0.2f;

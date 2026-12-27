@@ -86,6 +86,24 @@ namespace R3.Game
         [HarmonyPrefix, HarmonyPatch(nameof(GameplayUI.ShowSelectAirbase))] private static bool Airbase() => !Stage.Busy;
     }
 
+    [HarmonyPatch(typeof(DynamicMap), nameof(DynamicMap.Maximize))]
+    internal static class QuietMap
+    {
+        private static bool Prefix() => !Stage.Busy || GameMap.Opening;
+    }
+
+    [HarmonyPatch(typeof(ExtraUiInput), nameof(ExtraUiInput.Update))]
+    internal static class QuietMapKeys
+    {
+        private static bool Prefix() => !Stage.Busy;
+    }
+
+    [HarmonyPatch(typeof(DynamicMap), nameof(DynamicMap.JumpCameraTo))]
+    internal static class QuietMapJump
+    {
+        private static bool Prefix() => !Stage.Busy;
+    }
+
     [HarmonyPatch(typeof(ACMITelemetryManager), nameof(ACMITelemetryManager.ShouldAutoStartRecording))]
     internal static class NoTelemetry
     {

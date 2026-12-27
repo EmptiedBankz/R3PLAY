@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AssemblyName>R3PLAY</AssemblyName><RootNamespace>R3</RootNamespace>
-    <Version>2.2.1</Version><Product>R3PLAY</Product><Company>MORD3X</Company>
+    <Version>2.4.0</Version><Product>R3PLAY</Product><Company>MORD3X</Company>
     <TargetFramework>net472</TargetFramework><LangVersion>latest</LangVersion>
     <NuGetAudit>false</NuGetAudit><RestoreIgnoreFailedSources>true</RestoreIgnoreFailedSources>
     <Deterministic>true</Deterministic><DebugType>none</DebugType>
@@ -15,7 +15,7 @@
     <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.3" PrivateAssets="all" />
     <Reference Include="Assembly-CSharp" HintPath="$(Managed)\Assembly-CSharp.dll" Private="false" Publicize="true" />
     <Reference Include="$(Managed)\UnityEngine*.dll" Private="false" />
-    <Reference Include="$(Managed)\Unity.TextMeshPro.dll;$(Managed)\Unity.InputSystem.dll;$(Managed)\UniTask.dll;$(Managed)\Mirage.dll;$(Managed)\Unity.Addressables.dll;$(Managed)\Unity.ResourceManager.dll;$(Managed)\Unity.Mathematics.dll" Private="false" />
+    <Reference Include="$(Managed)\Unity.TextMeshPro.dll;$(Managed)\Unity.InputSystem.dll;$(Managed)\UniTask.dll;$(Managed)\Mirage.dll;$(Managed)\Rewired_Core.dll;$(Managed)\Unity.Addressables.dll;$(Managed)\Unity.ResourceManager.dll;$(Managed)\Unity.Mathematics.dll" Private="false" />
     <Reference Include="$(GameDir)\BepInEx\core\BepInEx.dll;$(GameDir)\BepInEx\core\0Harmony.dll" Private="false" />
   </ItemGroup>
 </Project>

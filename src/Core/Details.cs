@@ -58,6 +58,8 @@ namespace R3.Core
 
     public struct Ruin { public float Time; public bool Standing; public string Key, Model; public Vec Position; public Rot Rotation; }
 
+    public struct Watch { public float Time; public int Actor; }
+
     public struct Decoy { public float Time; public string Name; public Vec Position, Velocity; }
 
     public sealed class Fall

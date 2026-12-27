@@ -26,6 +26,7 @@ namespace R3.Game
         internal readonly CameraCrew Crew;
         internal readonly Dictionary<int, Puppet> Puppets = new Dictionary<int, Puppet>();
         internal readonly List<Actor> Cast = new List<Actor>();
+        internal GameMap Map { get; private set; }
         private readonly HashSet<int> broken = new HashSet<int>();
         private readonly ModelBank bank = new ModelBank();
         private readonly Transform ground;
@@ -93,10 +94,12 @@ namespace R3.Game
                 await UniTask.Yield();
                 var stage = new Stage(tape, file);
                 await stage.Prepare();
+                stage.Map = new GameMap(stage);
                 Current = stage;
                 Meter.Replay.Reset(); Meter.Menus.Reset();
                 Plugin.Log.LogInfo($"Replay open: {tape.Actors.Count} units, {tape.Length:F0} s, {tape.Shots.Count} tracers{(tape.Cut ? ", file ends early" : "")}");
                 Plugin.Log.LogInfo("Recording version " + tape.Version + ": " + stage.extras.Summary);
+                if (string.IsNullOrEmpty(tape.Get("map"))) Problem?.Invoke("This recording does not say which map it was made on, so the ground may be wrong.");
                 stage.Head.Playing = true;
                 Doing = "";
             }
@@ -131,6 +134,7 @@ namespace R3.Game
             if (stage == null) return;
             Plugin.Log.LogInfo(Meter.Replay.Report("Speed in the replay") + "; " + Meter.Menus.Report("menus"));
             Plugin.Log.LogInfo("Sound: " + stage.voices.Summary);
+            stage.Map?.Close();
             stage.Crew.Save();
             stage.Lamps.Save();
             stage.voices.Close();

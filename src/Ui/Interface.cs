@@ -100,6 +100,7 @@ namespace R3.Ui
             BuildHeader();
             BuildDeck();
             BuildPanel();
+
             BuildLaunch();
             BuildMessages();
         }
@@ -266,6 +267,7 @@ namespace R3.Ui
         internal void SetShown(bool on)
         {
             shown = on;
+            if (!on) Stage.Current?.Map.Close();
             reportAt = Time.unscaledTime + 1;
             Plugin.Log.LogInfo(on ? "R3PLAY opened" : "R3PLAY closed");
             if (on) hidden = false;
@@ -298,13 +300,16 @@ namespace R3.Ui
             {
                 wasReplay = replay;
                 shown = replay; hidden = false; open = Page.None; exitUntil = 0;
+
             }
             Shortcuts(replay);
             bool busy = Stage.Busy && !replay;
-            bool visible = shown && !hidden && !busy;
+            bool mapOpen = replay && Stage.Current.Map.Open;
+            bool visible = shown && !hidden && !busy && !mapOpen;
             header.Shown = visible;
             panel.Shown = visible && open != Page.None;
             deck.Shown = visible && replay;
+
             dataBox.Shown = replay && visible && Settings.FlightData.Value;
             dataBox.Rest = new Vector2(24, deck.Shown ? DeckHeight + 16 : 24);
             launch.Shown = !shown && !busy && OnMenu;
@@ -316,11 +321,12 @@ namespace R3.Ui
             foreach (Slide s in new[] { header, panel, deck, dataBox, launch, recBox, toast, loading }) if (rebuilt) s.Snap(); else s.Tick();
             rebuilt = false;
             if (dataBox.gameObject.activeSelf) dataBox.GetComponent<RectTransform>().anchoredPosition = dataBox.Rest;
-            UpdateFrame(replay);
+            if (mapOpen) Stage.Current.Map.Tick();
+            UpdateFrame(replay && !mapOpen);
             UpdateTags(replay && visible && Settings.NameTags.Value);
             if (hintBox.gameObject.activeSelf) PlaceHint();
-            Cursors(replay, visible);
-            if (replay) Stage.Current.Crew.PointerTaken = Typing || (!Input.GetMouseButton(1) || pressedOnUi) && OverUi();
+            Cursors(replay, visible, mapOpen);
+            if (replay) Stage.Current.Crew.PointerTaken = Typing || mapOpen || (!Input.GetMouseButton(1) || pressedOnUi) && OverUi();
             if (Input.GetMouseButtonDown(1)) pressedOnUi = OverUi();
         }
         private bool pressedOnUi;
@@ -337,16 +343,18 @@ namespace R3.Ui
             hintBox.anchoredPosition = new Vector2(x, y);
         }
 
-        private void Cursors(bool replay, bool visible)
+        private void Cursors(bool replay, bool visible, bool mapOpen)
         {
-            bool want = visible || replay && !hidden;
+            bool want = visible || replay && (mapOpen || !hidden);
             if (OnMenu && !replay) want = false;
             if (want != flagged) { flagged = want; CursorManager.SetFlag(CursorFlags.CameraControlUI, want); }
             else if (want && !CursorManager.GetFlag(CursorFlags.CameraControlUI)) CursorManager.SetFlag(CursorFlags.CameraControlUI, true);
-            bool hide = replay && (hidden || !visible);
+            bool hide = replay && !mapOpen && (hidden || !visible);
             if (hide != hiddenCursor) { hiddenCursor = hide; CursorManager.ForceHidden(hide); }
             if (want && EventSystem.current == null) new GameObject("R3PLAY events", typeof(EventSystem), typeof(StandaloneInputModule));
         }
+
+        private float mapRest;
 
         private void Shortcuts(bool replay)
         {
@@ -365,14 +373,22 @@ namespace R3.Ui
             if (Settings.Marker.Pressed && Plugin.Recorder.Mark()) Say("Marker added.");
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (hidden) hidden = false;
+                if (replay && Stage.Current.Map.Open) Stage.Current.Map.Close();
+                else if (hidden) hidden = false;
                 else if (shown && open != Page.None && (replay || !OnMenu)) { if (replay) open = Page.None; else SetShown(false); }
                 else if (shown && !replay) SetShown(false);
             }
             if (!replay) return;
             Playhead head = Stage.Current.Head;
             CameraCrew crew = Stage.Current.Crew;
-            if (Settings.Hide.Pressed) hidden = !hidden;
+            bool direct = Settings.MapKey.Pressed, bound = GameManager.playerInput != null && GameManager.playerInput.GetButtonDown("Map");
+            if ((direct || bound) && Time.unscaledTime >= mapRest)
+            {
+                mapRest = Time.unscaledTime + 0.2f;
+                Plugin.Log.LogInfo($"Map key: direct={direct}, game={bound}, was open={Stage.Current.Map.Open}");
+                Stage.Current.Map.Toggle();
+            }
+            if (Settings.Hide.Pressed) { hidden = !hidden; if (hidden) Stage.Current.Map.Close(); }
             if (Settings.Play.Pressed) { head.Reverse = false; head.Toggle(); }
             if (Settings.Back.Pressed) head.Skip(-Settings.SkipSeconds.Value);
             if (Settings.Forward.Pressed) head.Skip(Settings.SkipSeconds.Value);

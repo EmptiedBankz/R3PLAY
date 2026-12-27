@@ -13,7 +13,7 @@ namespace R3
     [BepInIncompatibility("com.mord3x.r3play")]
     public sealed class Plugin : BaseUnityPlugin
     {
-        public const string Id = "mord3x.r3play.engine", Version = "2.2.1";
+        public const string Id = "mord3x.r3play.engine", Version = "2.4.0";
         internal const string SupportPage = "https://ko-fi.com/emptiedbankz";
         internal static ManualLogSource Log;
         internal static Interface Ui;
@@ -57,7 +57,8 @@ namespace R3
             Stage.Current.Crew.Hold();
             GameplayUI game = SceneSingleton<GameplayUI>.i;
             if (game == null) return;
-            if (game.gameplayCanvas.enabled) game.gameplayCanvas.enabled = false;
+            bool map = Stage.Current?.Map.Open == true;
+            if (game.gameplayCanvas.enabled != map) game.gameplayCanvas.enabled = map;
             if (game.menuCanvas.enabled) game.menuCanvas.enabled = false;
             if (game.chatCanvas.enabled) game.chatCanvas.enabled = false;
         }

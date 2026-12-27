@@ -7,11 +7,11 @@ using System.Threading;
 
 namespace R3.Core
 {
-    internal enum Mark : byte { Rig = 1, Actor, Body, Node, Gone, Head, Moment, Shot, Sky, Aim, Level, Words, Burst, Extra, Fire, FireLoose, FireEnd, Pop, Ruin, Decoy }
+    internal enum Mark : byte { Rig = 1, Actor, Body, Node, Gone, Head, Moment, Shot, Sky, Aim, Level, Words, Burst, Extra, Fire, FireLoose, FireEnd, Pop, Ruin, Decoy, Watch, Pilot }
 
     public sealed class TapeWriter : IDisposable
     {
-        internal const int Version = 3;
+        internal const int Version = 5;
         internal static readonly byte[] Magic = Encoding.ASCII.GetBytes("R3TAPE");
         internal static readonly byte[] Tail = Encoding.ASCII.GetBytes("R3END");
         private const int BlockSize = 192 * 1024;
@@ -135,6 +135,10 @@ namespace R3.Core
             put.Write(r.Time); put.Write(r.Standing); put.Write(r.Key ?? ""); put.Write(r.Model ?? ""); Write(r.Position); Write(r.Rotation);
             Stamp(r.Time);
         }
+
+        public void Pilot(int actor, string name) { put.Write((byte)Mark.Pilot); put.Write(actor); put.Write(name); }
+
+        public void Watch(Watch w) { put.Write((byte)Mark.Watch); put.Write(w.Time); put.Write(w.Actor); Stamp(w.Time); }
 
         public void Decoy(Decoy d)
         { put.Write((byte)Mark.Decoy); put.Write(d.Time); put.Write(d.Name ?? ""); Write(d.Position); Write(d.Velocity); Stamp(d.Time); }
@@ -281,6 +285,8 @@ namespace R3.Core
             tape.Shots.Sort((a, b) => a.Time.CompareTo(b.Time));
             tape.Moments.Sort((a, b) => a.Time.CompareTo(b.Time));
             foreach (Actor a in tape.Actors.Values) a.Bursts.Sort((x, y) => x.Start.CompareTo(y.Start));
+            foreach (Actor a in tape.Actors.Values)
+                if (a.Own || tape.Version < 5 && a.Kind == ActorKind.Aircraft && Actor.Signed(a.Name)) a.Player = true;
             if (tape.Version < 2) Director.FillIn(tape);
             return tape;
         }
@@ -426,6 +432,15 @@ namespace R3.Core
                     case Mark.Ruin:
                         tape.Ruins.Add(new Ruin { Time = r.ReadSingle(), Standing = r.ReadBoolean(), Key = r.ReadString(), Model = r.ReadString(),
                             Position = ReadVec(r), Rotation = ReadRot(r) });
+                        break;
+                    case Mark.Pilot:
+                    {
+                        int id = r.ReadInt32(); string name = r.ReadString();
+                        if (tape.Actors.TryGetValue(id, out Actor flown)) { flown.Player = true; flown.Name = name; }
+                        break;
+                    }
+                    case Mark.Watch:
+                        tape.Watches.Add(new Watch { Time = r.ReadSingle(), Actor = r.ReadInt32() });
                         break;
                     case Mark.Decoy:
                         tape.Decoys.Add(new Decoy { Time = r.ReadSingle(), Name = r.ReadString(), Position = ReadVec(r), Velocity = ReadVec(r) });

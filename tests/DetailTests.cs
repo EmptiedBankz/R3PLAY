@@ -27,10 +27,12 @@ static class DetailTests
         w.Pop(new Pop { Time = 6, Kind = PopKind.Wreck, Name = "truck", Position = new Vec(4, 5, 6), Rotation = new Rot(0, 1, 0, 0) });
         w.Ruin(new Ruin { Time = 7, Key = "map:Hangar 1", Model = "", Position = new Vec(7, 0, 0) }); w.Ruin(new Ruin { Time = 9, Standing = true, Key = "map:Hangar 1" });
         w.Decoy(new Decoy { Time = 2, Name = "flare", Position = new Vec(0, 500, 0), Velocity = new Vec(0, 0, 200) });
+        w.Watch(new Watch { Time = 1, Actor = 3 }); w.Watch(new Watch { Time = 9, Actor = 8 });
         w.Finish(30);
         Tape t = TapeReader.Read(new MemoryStream(file.ToArray()));
         Actor a = t.Actors[3];
-        check("levels kept", t.Version == 3 && a.Level(Channel.Rpm, 2, 0) == 0.5f && a.Level(Channel.Wear + 40000, 3, 100) == 35 && a.Level(Channel.Fuel, 3, 0.7f) == 0.7f);
+        check("watched unit by time", t.WatchedAt(0) == 3 && t.WatchedAt(8) == 3 && t.WatchedAt(9) == 8 && new Tape().WatchedAt(5) == -1);
+        check("levels kept", t.Version == 5 && a.Level(Channel.Rpm, 2, 0) == 0.5f && a.Level(Channel.Wear + 40000, 3, 100) == 35 && a.Level(Channel.Fuel, 3, 0.7f) == 0.7f);
         check("wear before damage is whole", a.Level(Channel.Wear + 40000, 1.5f, 100) == 100);
         check("words by time", a.WordsAt(0) == null && a.WordsAt(3) == "AAM\n4" && a.WordsAt(50) == "Gun\n200");
         check("bursts in order", a.Bursts.Count == 2 && a.Bursts[0].Start == 4 && a.Bursts[1].Node == 6);
@@ -39,7 +41,7 @@ static class DetailTests
             && !t.Fires[0].Burning(2) && t.Fires[1].Burning(999) && t.Fires[1].Actor == -1);
         check("wrecks and ruins kept", t.Pops[0].Kind == PopKind.Wreck && Near(t.Pops[0].Rotation.Y, 1) && !t.Ruins[0].Standing && t.Ruins[1].Standing && t.Ruins[0].Key == "map:Hangar 1");
         check("flares kept", t.Decoys[0].Velocity.Z == 200 && t.Decoys[0].Name == "flare");
-        foreach (byte version in new byte[] { 1, 2 })
+        foreach (byte version in new byte[] { 1, 2, 3, 4 })
         {
             var old = new MemoryStream();
             var ow = new TapeWriter(old, new Dictionary<string, string> { ["map"] = "m" });
@@ -47,6 +49,23 @@ static class DetailTests
             byte[] bytes = old.ToArray(); bytes[6] = version;
             Tape read = TapeReader.Read(new MemoryStream(bytes));
             check("version " + version + " still opens", read.Version == version && read.Actors.Count == 1 && !read.Cut && read.Fires.Count == 0);
+        }
+
+        foreach (byte version in new byte[] { 4, 5 })
+        {
+            var crowd = new MemoryStream();
+            var cw = new TapeWriter(crowd, new Dictionary<string, string>());
+            void Plane(int id, string name, bool own, float born, ActorKind kind = ActorKind.Aircraft)
+            { cw.Actor(new Actor { Id = id, Kind = kind, Name = name, Own = own, Born = born }); cw.Body(id, new Pose(born, default, Rot.Identity)); }
+            Plane(1, "Zed [Jet]", false, 0); Plane(2, "Me [Jet]", true, 0); Plane(3, "Jet", false, 0); Plane(4, "Truck", false, 0, ActorKind.Vehicle);
+            Plane(5, "Zed [Heli]", false, 20); Plane(6, "Jet", false, 0);
+            cw.Gone(1, 10);
+            if (version == 5) { cw.Pilot(1, "Zed [Jet]"); cw.Pilot(5, "Zed [Heli]"); cw.Pilot(6, "al [Jet]"); }
+            cw.Finish(30);
+            byte[] raw = crowd.ToArray(); raw[6] = version;
+            Tape c = TapeReader.Read(new MemoryStream(raw));
+            check("players only, self first (" + version + ")", string.Join(",", c.Players()) == (version == 5 ? "Me,al,Zed" : "Me,Zed"));
+            check("player keeps being found (" + version + ")", c.PlaneOf("Zed", 5).Id == 1 && c.PlaneOf("Zed", 15).Id == 5 && c.PlaneOf("Zed", 25).Id == 5 && c.PlaneOf("Jet", 5) == null);
         }
 
         var drop = new Fall(new Vec(0, 1000, 0), default, 0, default, 5);

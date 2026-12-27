@@ -23,6 +23,9 @@ namespace R3.Core
         public ActorKind Kind;
         public string Model = "", Name = "", Side = "";
         public bool Own;
+        public bool Player;
+        internal static bool Signed(string name) => name.EndsWith("]") && name.LastIndexOf(" [") > 0;
+        public string Pilot => !Player ? "" : Signed(Name) ? Name.Substring(0, Name.LastIndexOf(" [")) : Name;
         public float Born, Gone = float.MaxValue;
         public byte PaintType;
         public int PaintIndex;
@@ -90,6 +93,38 @@ namespace R3.Core
         public readonly List<Pop> Pops = new List<Pop>();
         public readonly List<Ruin> Ruins = new List<Ruin>();
         public readonly List<Decoy> Decoys = new List<Decoy>();
+        public readonly List<Watch> Watches = new List<Watch>();
+        public List<string> Players()
+        {
+            var names = new List<string>();
+            string own = null;
+            foreach (Actor a in Actors.Values)
+            {
+                if (!a.Player || a.Body.Count == 0) continue;
+                if (a.Own) own = a.Pilot;
+                if (!names.Contains(a.Pilot)) names.Add(a.Pilot);
+            }
+            names.Sort((a, b) => a == own ? b == own ? 0 : -1 : b == own ? 1 : string.Compare(a, b, System.StringComparison.OrdinalIgnoreCase));
+            return names;
+        }
+        public Actor PlaneOf(string pilot, float time)
+        {
+            Actor next = null, last = null;
+            foreach (Actor a in Actors.Values)
+            {
+                if (!a.Player || a.Body.Count == 0 || a.Pilot != pilot) continue;
+                if (a.Present(time)) return a;
+                if (a.Born > time) { if (next == null || a.Born < next.Born) next = a; }
+                else if (last == null || a.Born > last.Born) last = a;
+            }
+            return next ?? last;
+        }
+        public int WatchedAt(float time)
+        {
+            int id = Watches.Count > 0 ? Watches[0].Actor : -1;
+            foreach (Watch w in Watches) { if (w.Time > time) break; id = w.Actor; }
+            return id;
+        }
         public readonly Track Head = new Track();
         public int HeadActor = -1;
         public int Version;
