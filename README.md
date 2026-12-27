@@ -6,7 +6,8 @@
 [**Download the latest version**](../../releases/latest) | [**Get the full video**](../../releases/latest/download/R3PLAY-hype-edit.mp4)
 
 ## Features
-- Record a mission with one key, alone or on a server, and watch it from the main menu
+- Record with one key in single player or on **any server you can join**, then watch it from the main menu
+- Only you need the mod: it records on your own PC, so the server and the other players do not need it
 - Spectate anyone: pick a player from the list, or open the game's own map and click any unit
 - Pause, rewind, slow motion, reverse playback and loops
 - Free, orbit, chase, cockpit, flyby and path cameras
