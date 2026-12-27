@@ -1,0 +1,173 @@
+using System.Collections.Generic;
+using BepInEx.Configuration;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace R3
+{
+    internal sealed class KeyBind
+    {
+        internal string Label;
+        internal bool ReplayOnly;
+        internal ConfigEntry<KeyCode> Entry;
+        internal bool Pressed
+        {
+            get
+            {
+                if (Entry.Value == KeyCode.None || Time.unscaledTime < rest) return false;
+                bool old = Input.GetKeyDown(Entry.Value), modern = Modern(Entry.Value);
+                if (!old && !modern) return false;
+                rest = Time.unscaledTime + (old && modern ? 0 : 0.08f);
+                return true;
+            }
+        }
+        private float rest;
+
+        private static bool Modern(KeyCode code)
+        {
+            Keyboard board = Keyboard.current;
+            if (board == null) return false;
+            string name = code.ToString();
+            if (name.StartsWith("Alpha")) name = "Digit" + name.Substring(5);
+            else if (name.StartsWith("Keypad")) name = "Numpad" + name.Substring(6);
+            return System.Enum.TryParse(name, out Key key) && key != Key.None && board[key].wasPressedThisFrame;
+        }
+
+        internal string Name => Pretty(Entry.Value);
+
+        internal static string Pretty(KeyCode key)
+        {
+            switch (key)
+            {
+                case KeyCode.None: return "none";
+                case KeyCode.LeftArrow: return "Left";
+                case KeyCode.RightArrow: return "Right";
+                case KeyCode.UpArrow: return "Up";
+                case KeyCode.DownArrow: return "Down";
+                case KeyCode.LeftBracket: return "[";
+                case KeyCode.RightBracket: return "]";
+                case KeyCode.Backslash: return "\\";
+                case KeyCode.Comma: return ",";
+                case KeyCode.Period: return ".";
+                case KeyCode.Minus: return "-";
+                case KeyCode.Equals: return "=";
+                case KeyCode.PageUp: return "Page Up";
+                case KeyCode.PageDown: return "Page Down";
+            }
+            string name = key.ToString();
+            return name.StartsWith("Alpha") ? name.Substring(5) : name;
+        }
+    }
+
+    internal static class Settings
+    {
+        internal static ConfigEntry<bool> AutoRecord, RecordHead, FollowHead, FlightData, Tracers, Blasts, Trails, NameTags, Hints;
+        internal static ConfigEntry<int> SkipSeconds, Theme, RecCorner;
+        internal static ConfigEntry<float> UiScale, LookSpeed, FlySpeed, Fov, Bars, Smoothing;
+        internal static ConfigEntry<bool> Thirds, DirectWeapons, DirectShooters;
+        internal static ConfigEntry<int> DirectRest, PlaneLights;
+        internal static ConfigEntry<bool> Marks, Fires, Ruins, Flares, Puffs, Screens, Sound, Lamps;
+        internal static ConfigEntry<float> Volume, CockpitLamp;
+        internal static ConfigEntry<string> Motion;
+
+        internal static readonly List<KeyBind> Keys = new List<KeyBind>();
+        internal static KeyBind Studio, Record, Hide, Marker, Play, Back, Forward, FrameBack, FrameForward, Slower, Faster, Reverse,
+            LoopIn, LoopOut, LoopOff, NextTarget, PreviousTarget, AddRail, BarsKey, LampsKey, SoundKey;
+        internal static readonly KeyBind[] Shots = new KeyBind[7];
+
+        internal static void Load(ConfigFile file)
+        {
+            RecordHead = file.Bind("Recording", "Record head tracking", true, "Saves where you look in the cockpit (TrackIR, OpenTrack, Tobii or mouse).");
+            AutoRecord = file.Bind("Recording", "Record every flight", false, "Starts a recording by itself when you spawn in an aircraft.");
+            FollowHead = file.Bind("Replay", "Follow recorded head movement", true, "The cockpit camera moves as your head did. Your live TrackIR and mouse cannot move it.");
+            Tracers = file.Bind("Replay", "Tracers", true, "Draws gunfire.");
+            Blasts = file.Bind("Replay", "Explosions", true, "Plays warhead explosions.");
+            Trails = file.Bind("Replay", "Missile smoke", true, "Draws missile smoke trails.");
+            Fires = file.Bind("Replay", "Fires", true, "Shows burning and smoking damage.");
+            Marks = file.Bind("Replay", "Damage marks", true, "Shows holes and scorching on hit parts.");
+            Ruins = file.Bind("Replay", "Destroyed buildings", true, "Shows buildings that were destroyed.");
+            Flares = file.Bind("Replay", "Flares and chaff", true, "Shows flares and chaff.");
+            Puffs = file.Bind("Replay", "Bullet hits", true, "Shows dust, sparks and splashes where rounds land.");
+            Screens = file.Bind("Replay", "Cockpit screens", true, "Runs the cockpit screens from the recorded flight.");
+            Sound = file.Bind("Replay", "Sound", true, "Plays engines, guns and explosions.");
+            Volume = file.Bind("Replay", "Volume", 0.8f, new ConfigDescription("Loudness of a replay.", new AcceptableValueRange<float>(0f, 1f)));
+            PlaneLights = file.Bind("Lights", "Aircraft lights", 0, new ConfigDescription("0 as recorded, 1 always on, 2 always off.", new AcceptableValueRange<int>(0, 2)));
+            CockpitLamp = file.Bind("Lights", "Cockpit light", 0f, new ConfigDescription("Extra light inside the cockpit.", new AcceptableValueRange<float>(0f, 3f)));
+            Lamps = file.Bind("Lights", "Studio lights", true, "Turns the lights you placed on or off together.");
+            SkipSeconds = file.Bind("Replay", "Skip seconds", 10, new ConfigDescription("How far the skip buttons jump.", new AcceptableValueRange<int>(1, 120)));
+            FlightData = file.Bind("Screen", "Flight data", true, "Shows speed, altitude, heading and G of the followed unit.");
+            NameTags = file.Bind("Screen", "Name tags", false, "Shows names above units.");
+            Bars = file.Bind("Screen", "Black bars", 0f, new ConfigDescription("Cinema bars as a picture shape: 0 is off, 2.39 is widescreen.", new AcceptableValueRange<float>(0f, 3f)));
+            Thirds = file.Bind("Screen", "Framing guides", false, "Rule-of-thirds lines. Hidden together with the menus.");
+            Theme = file.Bind("Screen", "Colour theme", 0, new ConfigDescription("Index of the colour theme.", new AcceptableValueRange<int>(0, 5)));
+            UiScale = file.Bind("Screen", "Menu size", 1f, new ConfigDescription("Size of the menus.", new AcceptableValueRange<float>(0.7f, 1.5f)));
+            Motion = file.Bind("Screen", "Animations", "Smooth", "Smooth, Quick or Off.");
+            RecCorner = file.Bind("Screen", "REC light corner", 1, new ConfigDescription("0 top left, 1 top right, 2 bottom left, 3 bottom right, 4 hidden.", new AcceptableValueRange<int>(0, 4)));
+            Hints = file.Bind("Screen", "Hints", true, "Shows what a button does when you point at it.");
+            Fov = file.Bind("Camera", "Zoom", 60f, new ConfigDescription("Field of view in degrees.", new AcceptableValueRange<float>(5f, 110f)));
+            LookSpeed = file.Bind("Camera", "Look speed", 1f, new ConfigDescription("Mouse look speed.", new AcceptableValueRange<float>(0.1f, 4f)));
+            FlySpeed = file.Bind("Camera", "Fly speed", 60f, new ConfigDescription("Free camera speed in metres per second.", new AcceptableValueRange<float>(1f, 2000f)));
+            Smoothing = file.Bind("Camera", "Smoothing", 0.35f, new ConfigDescription("How softly cameras move.", new AcceptableValueRange<float>(0f, 1.5f)));
+
+            DirectWeapons = file.Bind("Director", "Follow weapons", true, "The Director follows missiles, rockets and bombs fired by the unit you are watching.");
+            DirectRest = file.Bind("Director", "Weapon cooldown", 30, new ConfigDescription("Seconds before the Director follows another weapon.", new AcceptableValueRange<int>(0, 300)));
+            DirectShooters = file.Bind("Director", "Show enemy shots", true, "The Director cuts to an enemy just before it fires at the unit you are watching.");
+
+            Studio = Key(file, "Open or close R3PLAY", KeyCode.F8, false);
+            ConfigEntry<int> layout = file.Bind("Keys", "Key layout", 0, "Used once when the standard keys change.");
+            if (layout.Value < 1) { if (Studio.Entry.Value == KeyCode.F7) Studio.Entry.Value = KeyCode.F8; layout.Value = 1; }
+            Record = Key(file, "Start or stop recording", KeyCode.I, false);
+            if (layout.Value < 2)
+            {
+                if (Record.Entry.Value == KeyCode.F9) Record.Entry.Value = KeyCode.I;
+                layout.Value = 2;
+            }
+            Marker = Key(file, "Drop a marker while recording", KeyCode.F6, false);
+            Hide = Key(file, "Hide or show everything", KeyCode.F10);
+            Play = Key(file, "Play or pause", KeyCode.Space);
+            Back = Key(file, "Skip back", KeyCode.LeftArrow);
+            Forward = Key(file, "Skip forward", KeyCode.RightArrow);
+            FrameBack = Key(file, "Step back one frame", KeyCode.Comma);
+            FrameForward = Key(file, "Step forward one frame", KeyCode.Period);
+            Slower = Key(file, "Slower", KeyCode.Minus);
+            Faster = Key(file, "Faster", KeyCode.Equals);
+            Reverse = Key(file, "Play backwards", KeyCode.Backspace);
+            LoopIn = Key(file, "Loop start", KeyCode.LeftBracket);
+            LoopOut = Key(file, "Loop end", KeyCode.RightBracket);
+            LoopOff = Key(file, "Clear loop", KeyCode.Backslash);
+            NextTarget = Key(file, "Next unit", KeyCode.PageDown);
+            PreviousTarget = Key(file, "Previous unit", KeyCode.PageUp);
+            AddRail = Key(file, "Add camera path point", KeyCode.K);
+            BarsKey = Key(file, "Black bars on or off", KeyCode.B);
+            LampsKey = Key(file, "Studio lights on or off", KeyCode.L);
+            SoundKey = Key(file, "Sound on or off", KeyCode.M);
+            for (int i = 0; i < Shots.Length; i++) Shots[i] = Key(file, Game.CameraCrew.ShotNames[i] + " camera", KeyCode.Alpha1 + i);
+        }
+
+        private static KeyBind Key(ConfigFile file, string label, KeyCode key, bool replayOnly = true)
+        {
+            var bind = new KeyBind { Label = label, ReplayOnly = replayOnly, Entry = file.Bind("Keys", label, key) };
+            Keys.Add(bind);
+            return bind;
+        }
+
+        internal static List<string> OtherMods()
+        {
+            var found = new List<string>();
+            foreach (var plugin in BepInEx.Bootstrap.Chainloader.PluginInfos.Values)
+            {
+                if (plugin.Instance == null || plugin.Metadata.GUID == Plugin.Id) continue;
+                foreach (var entry in plugin.Instance.Config)
+                {
+                    object value = entry.Value.BoxedValue;
+                    KeyCode key = value is KeyCode code ? code : value is KeyboardShortcut shortcut ? shortcut.MainKey : KeyCode.None;
+                    KeyBind mine = key == KeyCode.None ? null : Keys.Find(k => !k.ReplayOnly && k.Entry.Value == key);
+                    if (mine != null) found.Add($"{KeyBind.Pretty(key)} is also used by {plugin.Metadata.Name} ({entry.Key.Key})");
+                }
+            }
+            return found;
+        }
+
+        internal static KeyBind Clash(KeyBind bind, KeyCode key) => key == KeyCode.None ? null : Keys.Find(k => k != bind && k.Entry.Value == key);
+    }
+}

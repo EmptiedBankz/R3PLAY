@@ -1,0 +1,60 @@
+# R3PLAY by MORD3X
+**A replay mod for Nuclear Option.** Record your missions, then watch them again from any angle.
+
+[**Download the latest version**](../../releases/latest) | [Support me on Ko-fi](https://ko-fi.com/emptiedbankz)
+
+## Features
+- Record a mission with one key and watch it from the main menu
+- Pause, rewind, slow motion, reverse playback and loops
+- Free, orbit, chase, cockpit, flyby and path cameras
+- A **Director** camera that films your flight by itself: it follows your weapons to the target and shows enemies just before they fire
+- Head tracking (TrackIR and similar) recorded and played back in the cockpit
+- Working cockpit screens, engine and gun sounds, fires, damage, wrecks, destroyed buildings and flares
+- Studio lights, black bars, colour themes, and a key to hide everything for clean video
+
+## Install
+1. Install [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) (the **win x64** version of 5.4, not 6) into your Nuclear Option folder. Start the game once, then close it.
+2. Download `R3PLAY-2.2.1.zip` from [Releases](../../releases/latest).
+3. Open the zip and drag its `BepInEx` folder into your Nuclear Option folder. In Steam: right-click the game, **Manage**, **Browse local files**.
+4. Start the game. An **R3PLAY** button appears at the top right of the main menu.
+
+To remove the mod, delete `BepInEx/plugins/R3PLAY`. Your recordings are in `R3PLAY Recordings` in the game folder.
+
+## First recording
+Press **I** in a mission to start, and **I** again to stop. Go back to the main menu, press **F8**, open **Library** and click **WATCH**.
+
+## Keys
+| Key | Action |
+|---|---|
+| F8 | Open or close R3PLAY |
+| I | Start or stop recording |
+| F6 | Drop a marker while recording |
+| Space | Play or pause |
+| Left / Right | Skip back / forward |
+| , / . | Back / forward one frame |
+| - / = | Slower / faster |
+| Backspace | Play backwards |
+| [ / ] / \ | Loop start / loop end / clear loop |
+| Page Down / Page Up | Next / previous unit |
+| 1 to 7 | Free, Orbit, Chase, Cockpit, Flyby, Path, Director camera |
+| K | Add a camera path point |
+| F10 | Hide or show everything |
+| B / L / M | Black bars / studio lights / sound |
+| Hold right mouse | Look around |
+| Mouse wheel | Zoom, or free camera speed |
+| W A S D, Q / E, Shift | Move the free camera, down / up, faster |
+
+The keys can be changed under **KEYS** in R3PLAY, except the mouse and free camera controls.
+
+## Good to know
+- Made for Nuclear Option **0.35**. A game update can break it until R3PLAY is updated.
+- Recording in multiplayer has not been tested yet.
+- The radar screen in a replay is approximate. Jammer charge and the targeting and landing cameras are not recorded.
+
+## Something broken?
+Open an [issue](../../issues) and say what you did and what happened. Attach `BepInEx/LogOutput.log` from the game folder. Look through it first: it can contain your player name and folder paths.
+
+## Build it yourself
+`dotnet build src/R3PLAY.csproj -c Release -p:GameDir="<your Nuclear Option folder>"`
+
+R3PLAY is a fan-made mod and is not connected to the developers of Nuclear Option.
