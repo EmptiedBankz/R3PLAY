@@ -83,7 +83,6 @@ namespace R3.Ui
             Kit.Box("Back", area, t.Button, 0, false).rectTransform.Fill(0, 18, 0, 18);
             Image loop = Kit.Box("Loop", area, new Color(t.Accent.r, t.Accent.g, t.Accent.b, 0.28f), 0, false);
             Image done = Kit.Box("Done", area, t.Accent, 0, false);
-            RectTransform ticks = Kit.Rect("Ticks", area).Fill();
             Image needle = Kit.Box("Needle", area, t.Text, 0, false);
             Image ghost = Kit.Box("Ghost", area, new Color(t.Text.r, t.Text.g, t.Text.b, 0.5f), 0, false);
             Image tip = Kit.Box("Tip", area, t.Panel, 6, false);
@@ -99,7 +98,6 @@ namespace R3.Ui
                 Head.Jump(x * Head.Length);
             };
             drag.Drop = () => { dragging = false; Head.Jump(drag.At(Input.mousePosition) * Head.Length); Head.Playing = resume; };
-            Stage drawn = null;
             void Span(Image image, float from, float to, float inset)
             {
                 RectTransform r = image.rectTransform;
@@ -112,7 +110,6 @@ namespace R3.Ui
                 Stage stage = Stage.Current;
                 if (stage == null || stage.Head.Length <= 0) return;
                 float length = stage.Head.Length;
-                if (drawn != stage) { drawn = stage; Ticks(ticks, stage.Tape); }
                 float now = stage.Head.Time / length;
                 Span(done, 0, now, 18); Line(needle, now, 4, 8);
                 Playhead h = stage.Head;
@@ -146,24 +143,6 @@ namespace R3.Ui
                 found = "   " + (rank == 3 ? "Marker" : rank == 2 ? "Lost: " + m.Text : rank == 1 ? "Launch: " + m.Text : "Explosion");
             }
             return found;
-        }
-
-        private static void Ticks(RectTransform parent, Tape tape)
-        {
-            for (int i = parent.childCount - 1; i >= 0; i--) Destroy(parent.GetChild(i).gameObject);
-            Theme t = Theme.Now;
-            var used = new HashSet<int>();
-            foreach (MomentKind kind in new[] { MomentKind.Marker, MomentKind.Lost, MomentKind.Launch })
-                foreach (Moment m in tape.Moments)
-                {
-                    if (m.Kind != kind || used.Count > 400) continue;
-                    float at = m.Time / tape.Length;
-                    if (!used.Add(Mathf.RoundToInt(at * 600))) continue;
-                    Color colour = kind == MomentKind.Marker ? t.Accent : kind == MomentKind.Lost ? new Color(1, 0.3f, 0.3f) : t.Dim;
-                    Image tick = Kit.Box("Tick", parent, colour, 0, false);
-                    RectTransform r = tick.rectTransform;
-                    r.anchorMin = r.anchorMax = new Vector2(at, 0.5f); r.sizeDelta = new Vector2(3, kind == MomentKind.Launch ? 8 : 14); r.anchoredPosition = new Vector2(0, kind == MomentKind.Launch ? -14 : 17);
-                }
         }
 
         private void BuildData()

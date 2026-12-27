@@ -116,7 +116,7 @@ namespace R3.Ui
             Kit.Text(bar, "PLAY", 27, t.Text, TextAlignmentOptions.MidlineLeft, true).rectTransform.Pin(0, 0.5f, 70, 0, 84, 40);
             TextMeshProUGUI by = Kit.Text(bar, "BY EMPTIEDBANKZ", 10, t.Dim);
             by.characterSpacing = 3; by.rectTransform.Pin(0, 0.5f, 152, -3, 126, 20);
-            float x = 280, wide = Mathf.Clamp((1920 / builtScale - 390 - x) / 6, 90, 140);
+            float x = 280, wide = Mathf.Clamp((1920 / builtScale - 222 - x) / 6, 90, 140);
             bool roomy = wide > 125;
             void Tab(Page which, Icon icon, string name)
             {
@@ -142,13 +142,8 @@ namespace R3.Ui
             Tab(Page.Settings, Icon.Settings, "SETTINGS");
             Tab(Page.Keys, Icon.Help, "KEYS");
             ((RectTransform)Kit.IconButton(bar, Icon.Close, () => SetShown(false), "Close the menus (" + Settings.Studio.Name + ")", null, 20).transform).Pin(1, 0.5f, -14, 0, 40, 36);
-            Image support = Kit.Box("Support", bar, t.Accent, 7);
-            support.rectTransform.Pin(1, 0.5f, -64, 0, 158, 36);
-            Kit.Picture(support.transform, Icon.Support, 24, t.OnAccent).rectTransform.Pin(0, 0.5f, 12, 0, 24, 24);
-            Kit.Text(support.transform, "Support me!", 16, t.OnAccent, TextAlignmentOptions.Midline, true).rectTransform.Fill(34, 0, 6, 0);
-            Kit.Press(support, null, () => { Application.OpenURL(Plugin.SupportPage); Say("Opening Ko-fi in your browser. Thank you!"); }, "Opens ko-fi.com in your browser");
             Pad record = Kit.Button(bar, "", ToggleRecording, "Start or stop recording (" + Settings.Record.Name + ")", () => Plugin.Recorder.Running, 16);
-            ((RectTransform)record.transform).Pin(1, 0.5f, -232, 0, 150, 36);
+            ((RectTransform)record.transform).Pin(1, 0.5f, -64, 0, 150, 36);
             var recordText = (TextMeshProUGUI)record.Face;
             record.gameObject.AddComponent<Live>().Tick = () => recordText.text = Plugin.Recorder.Running ? "STOP  " + Playhead.Clock(Plugin.Recorder.Elapsed) : "RECORD";
             recordRoot = record.gameObject;

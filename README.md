@@ -3,7 +3,7 @@
 
 [![Watch the R3PLAY video](media/preview.gif)](../../releases/latest/download/R3PLAY-hype-edit.mp4)
 
-[**Download the latest version**](../../releases/latest) | [**Get the full video**](../../releases/latest/download/R3PLAY-hype-edit.mp4) | [Support me on Ko-fi](https://ko-fi.com/emptiedbankz)
+[**Download the latest version**](../../releases/latest) | [**Get the full video**](../../releases/latest/download/R3PLAY-hype-edit.mp4)
 
 ## Features
 - Record a mission with one key, alone or on a server, and watch it from the main menu

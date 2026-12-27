@@ -6,7 +6,7 @@ namespace R3.Ui;
 internal enum Icon
 {
     Library,Record,Camera,Events,Scene,Lights,Settings,Help,Play,Pause,FrameBack,FrameNext,SkipBack,SkipForward,
-    Loop,MarkIn,MarkOut,Close,Minus,Plus,Eye,Check,Support
+    Loop,MarkIn,MarkOut,Close,Minus,Plus,Eye,Check
 }
 
 internal sealed class Shape
@@ -103,7 +103,6 @@ internal sealed class Shape
             case Icon.Lights:return s.Arc(12,9.4f,6,6,125,415,22).Line(8.6f,14.3f,9.4f,17,14.6f,17,15.4f,14.3f).Line(10.2f,20.4f,13.8f,20.4f);
             case Icon.Settings:return s.Line(3.5f,6,20.5f,6).Line(3.5f,12,20.5f,12).Line(3.5f,18,20.5f,18).Disc(15.5f,6,2.8f).Disc(8,12,2.8f).Disc(13.5f,18,2.8f);
             case Icon.Help:return s.Ring(12,12,9).Arc(12,9.6f,2.9f,2.7f,180,405,12).Line(14.05f,11.5f,12,13.6f).Disc(12,16.8f,1.25f);
-            case Icon.Support:return s.Line(4,6.5f,16,6.5f,16,14.5f,13.8f,17.5f,6.2f,17.5f,4,14.5f,4,6.5f).Line(16,8.8f,19.8f,8.8f,19.8f,13,16,13).Disc(8.7f,10.6f,1.5f).Disc(11.3f,10.6f,1.5f).Fill(7.3f,11.3f,12.7f,11.3f,10,14.6f);
             case Icon.Play:return s.Fill(8,5.5f,18.5f,12,8,18.5f);
             case Icon.Pause:return s.Fill(7.4f,6,9.4f,6,9.4f,18,7.4f,18).Fill(14.6f,6,16.6f,6,16.6f,18,14.6f,18);
             case Icon.FrameBack:return s.Line(6.5f,6.5f,6.5f,17.5f).Fill(17,7,17,17,10.2f,12);

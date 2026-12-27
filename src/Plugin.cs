@@ -13,7 +13,6 @@ namespace R3
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "emptiedbankz.r3play", Version = "1.0.0";
-        internal const string SupportPage = "https://ko-fi.com/emptiedbankz";
         internal static ManualLogSource Log;
         internal static Interface Ui;
         internal static Recorder Recorder;
