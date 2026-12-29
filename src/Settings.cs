@@ -69,10 +69,13 @@ namespace R3
         internal static ConfigEntry<bool> Marks, Fires, Ruins, Flares, Puffs, Screens, Sound, Lamps;
         internal static ConfigEntry<float> Volume, CockpitLamp;
         internal static ConfigEntry<string> Motion;
+        internal static ConfigEntry<int> ShakeKind, Look;
+        internal static ConfigEntry<bool> BlastShake;
+        internal static ConfigEntry<float> Glide, HeadGlide, ShakeSize, LookStrength, Exposure, Contrast, Saturation, Warmth, Vignette, Glow, Grain, Fringe, Lens;
 
         internal static readonly List<KeyBind> Keys = new List<KeyBind>();
         internal static KeyBind Studio, Record, Hide, Marker, Play, Back, Forward, FrameBack, FrameForward, Slower, Faster, Reverse,
-            LoopIn, LoopOut, LoopOff, NextTarget, PreviousTarget, AddRail, BarsKey, LampsKey, SoundKey, MapKey;
+            LoopIn, LoopOut, LoopOff, NextTarget, PreviousTarget, AddRail, AddScene, PlayEdit, BarsKey, LampsKey, SoundKey, MapKey;
         internal static readonly KeyBind[] Shots = new KeyBind[7];
 
         internal static void Load(ConfigFile file)
@@ -111,6 +114,24 @@ namespace R3
             FlySpeed = file.Bind("Camera", "Fly speed", 60f, new ConfigDescription("Free camera speed in metres per second.", new AcceptableValueRange<float>(1f, 2000f)));
             Smoothing = file.Bind("Camera", "Smoothing", 0.35f, new ConfigDescription("How softly cameras move.", new AcceptableValueRange<float>(0f, 1.5f)));
 
+            ConfigEntry<float> Part(string section, string name, float usual, float low, float high, string about) => file.Bind(section, name, usual, new ConfigDescription(about, new AcceptableValueRange<float>(low, high)));
+            Glide = Part("Camera", "Smoothness", 0.25f, 0, 1.5f, "How gently the camera starts, stops and turns.");
+            HeadGlide = Part("Camera", "Head smoothness", 0, 0, 1, "Calms the recorded head movement in the cockpit.");
+            ShakeKind = file.Bind("Camera", "Shake", 0, new ConfigDescription("0 off, 1 handheld, 2 rough, 3 engine.", new AcceptableValueRange<int>(0, 3)));
+            ShakeSize = Part("Camera", "Shake strength", 1, 0.1f, 3, "How strongly the camera shakes.");
+            BlastShake = file.Bind("Camera", "Shake from explosions", false, "Explosions near the camera shake it.");
+            Look = file.Bind("Picture", "Look", 0, new ConfigDescription("Index of the colour look, 0 is natural.", new AcceptableValueRange<int>(0, Core.Looks.All.Length - 1)));
+            LookStrength = Part("Picture", "Look strength", 1, 0, 1.5f, "How strongly the look shows.");
+            Exposure = Part("Picture", "Brightness", 0, -3, 3, "Added to the look, in stops.");
+            Contrast = Part("Picture", "Contrast", 0, -60, 60, "Added to the look.");
+            Saturation = Part("Picture", "Colour", 0, -100, 100, "Added to the look.");
+            Warmth = Part("Picture", "Warmth", 0, -100, 100, "Added to the look.");
+            Vignette = Part("Picture", "Dark edges", 0, 0, 1, "Added to the look.");
+            Glow = Part("Picture", "Glow", 0, 0, 1, "Added to the look.");
+            Grain = Part("Picture", "Film grain", 0, 0, 1, "Added to the look.");
+            Fringe = Part("Picture", "Colour fringes", 0, 0, 1, "Added to the look.");
+            Lens = Part("Picture", "Lens curve", 0, -1, 1, "Added to the look.");
+
             DirectWeapons = file.Bind("Director", "Follow weapons", true, "The Director follows missiles, rockets and bombs fired by the unit you are watching.");
             DirectRest = file.Bind("Director", "Weapon cooldown", 30, new ConfigDescription("Seconds before the Director follows another weapon.", new AcceptableValueRange<int>(0, 300)));
             DirectShooters = file.Bind("Director", "Show enemy shots", true, "The Director cuts to an enemy just before it fires at the unit you are watching.");
@@ -140,6 +161,8 @@ namespace R3
             NextTarget = Key(file, "Next player", KeyCode.PageDown);
             PreviousTarget = Key(file, "Previous player", KeyCode.PageUp);
             AddRail = Key(file, "Add camera path point", KeyCode.K);
+            AddScene = Key(file, "Add scene to my edit", KeyCode.V);
+            PlayEdit = Key(file, "Play or stop my edit", KeyCode.P);
             BarsKey = Key(file, "Black bars on or off", KeyCode.B);
             LampsKey = Key(file, "Studio lights on or off", KeyCode.L);
             MapKey = Key(file, "Open or close the map", KeyCode.M);

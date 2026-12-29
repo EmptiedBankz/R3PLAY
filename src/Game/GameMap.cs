@@ -128,7 +128,7 @@ namespace R3.Game
         internal void Choose(Actor actor)
         {
             CameraCrew crew = stage.Crew;
-            crew.Follow(actor.Id);
+            crew.Watch(actor.Id);
             if (crew.Shot == Shoot.Free || crew.Shot == Shoot.Path) crew.Pick(Shoot.Orbit);
             Plugin.Ui?.Say("Spectating " + actor.Name);
         }

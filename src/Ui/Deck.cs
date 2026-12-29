@@ -59,7 +59,7 @@ namespace R3.Ui
                 speed.text = (Head.Reverse ? "-" : "") + Head.Speed.ToString("0.##") + "x";
                 playFace.sprite = Art.Icon(Head.Playing ? Icon.Pause : Icon.Play);
                 CameraCrew crew = Stage.Current.Crew;
-                string name = crew.Shot == Shoot.Auto ? "Director: " + crew.Now : crew.Now;
+                string name = (crew.Reeling ? "My edit: " : "") + (crew.Shot == Shoot.Auto ? "Director: " + crew.Now : crew.Now);
                 shotText.text = (crew.Now == "Free" || crew.Now == "Path" ? name : name + "  |  " + (crew.Filmed?.Name ?? "nobody")).ToUpperInvariant();
                 ((TextMeshProUGUI)exitPad.Face).text = Time.unscaledTime < exitUntil ? "SURE?" : "EXIT";
             };
@@ -128,6 +128,8 @@ namespace R3.Ui
                 r.anchoredPosition = new Vector2(0, 18); r.sizeDelta = new Vector2(width, 32);
             };
             ghost.enabled = false; tip.gameObject.SetActive(false);
+            pegs.Clear();
+            pegRoot = Kit.Rect("Pegs", area).Fill();
         }
 
         private static string Near(Tape tape, float time, float reach)

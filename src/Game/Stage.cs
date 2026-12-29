@@ -35,6 +35,7 @@ namespace R3.Game
         private readonly Voices voices;
         private readonly Screens screens;
         internal readonly Lamps Lamps;
+        private readonly Filters filters;
         private readonly List<GameObject> effects = new List<GameObject>();
         private readonly Dictionary<int, BulletSim.TracerView> tracers = new Dictionary<int, BulletSim.TracerView>();
         private readonly List<int> spent = new List<int>();
@@ -53,6 +54,7 @@ namespace R3.Game
             voices = new Voices(this);
             screens = new Screens(this, bank);
             Lamps = new Lamps(this);
+            filters = new Filters(ground);
         }
 
         private static int Rank(Actor a) => a.Own ? 0 : a.Kind == ActorKind.Aircraft ? 1 : a.Kind == ActorKind.Ship ? 2 : a.Kind == ActorKind.Vehicle ? 3 : a.Kind == ActorKind.Missile ? 5 : 4;
@@ -136,6 +138,7 @@ namespace R3.Game
             Plugin.Log.LogInfo("Sound: " + stage.voices.Summary);
             stage.Map?.Close();
             stage.Crew.Save();
+            stage.filters.Close();
             stage.Lamps.Save();
             stage.voices.Close();
             stage.screens.Close();
@@ -178,6 +181,7 @@ namespace R3.Game
                 return;
             }
             Head.Advance(Time.unscaledDeltaTime);
+            Crew.Cut();
             float pace = Head.Playing && !Head.Reverse ? Mathf.Min(4, Head.Speed) : 0;
             if (!Mathf.Approximately(Time.timeScale, pace)) Time.timeScale = pace;
             bool jumped = Head.Jumps != seenJumps;
@@ -202,6 +206,8 @@ namespace R3.Game
             Try("lights", () => Lamps.Tick(time));
             before = time;
         }
+
+        internal void Grade(int look) => Try("filters", () => filters.Tick(look));
 
         private readonly HashSet<string> failed = new HashSet<string>();
 

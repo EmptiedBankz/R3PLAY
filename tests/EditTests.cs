@@ -1,0 +1,136 @@
+using System;
+using R3.Core;
+
+static class EditTests
+{
+    static Rot Turn(float deg, int axis)
+    {
+        double h = deg * Math.PI / 360; float s = (float)Math.Sin(h);
+        return new Rot(axis == 0 ? s : 0, axis == 1 ? s : 0, axis == 2 ? s : 0, (float)Math.Cos(h));
+    }
+    static float Far(Vec a, Vec b) => (a - b).Length;
+
+    public static void Run(Action<string, bool> check)
+    {
+        Turning(check); Path(check); Scenes(check); Shaking(check); Heads(check);
+    }
+
+    static void Turning(Action<string, bool> check)
+    {
+        Rot yaw = Turn(90, 1), roll = Turn(30, 2);
+        check("a quarter turn sends forward to the right", Far(yaw * new Vec(0, 0, 1), new Vec(1, 0, 0)) < 1e-4f);
+        check("turning back undoes a turn", Far(yaw.Inverse() * (yaw * new Vec(1, 2, 3)), new Vec(1, 2, 3)) < 1e-4f);
+        check("turns combine like turning twice", Far((yaw * roll) * new Vec(1, 2, 3), yaw * (roll * new Vec(1, 2, 3))) < 1e-4f);
+    }
+
+    static void Path(Action<string, bool> check)
+    {
+        float now = 0;
+        Vec Spot(float t) => new Vec(250 * t, 1000, 30 * (float)Math.Sin(t));
+        Rot Facing(float t) => Turn(90 + 20 * t, 1) * Turn(15 * t, 2);
+        bool Jet(int id, out Vec p, out Rot r) { p = Spot(now); r = Facing(now); return id == 7; }
+
+        foreach (Hold hold in new[] { Hold.World, Hold.Follow, Hold.Locked })
+        {
+            now = 3;
+            var key = new RailKey { Time = 3, Actor = 7, Hold = hold };
+            Vec eye = Spot(3) + new Vec(5, 6, 7); Rot look = Turn(40, 1);
+            Rail.Attach(key, eye, look, Jet);
+            RailView back = Rail.Place(key, Jet);
+            check(hold + " point gives back the view it was made from", Far(back.Position, eye) < 0.01f && Rot.Degrees(back.Rotation, look) < 0.05f);
+            now = 5; back = Rail.Place(key, Jet);
+            float gone = Far(back.Position, eye), near = Far(back.Position, Spot(5));
+            check(hold + " point moves the right way", hold == Hold.World ? gone < 0.01f : Math.Abs(near - new Vec(5, 6, 7).Length) < 0.01f);
+            check(hold + " point turns the right way", hold == Hold.Locked == Rot.Degrees(back.Rotation, look) > 5);
+        }
+        var lost = new RailKey { Actor = 99, Hold = Hold.Follow }; Rail.Attach(lost, new Vec(1, 1, 1), Rot.Identity, Jet);
+        check("a point on an unknown unit stays in the world", lost.Hold == Hold.World && lost.Actor == -1 && lost.Position.X == 1);
+
+        var rail = new Rail(); float[] times = { 0, 1, 4, 4.8f, 9 };
+        for (int i = 0; i < times.Length; i++) rail.Put(new RailKey { Time = times[i], Fov = 40 + i * 8, Position = new Vec(i * 40, i % 2 * 30, i * i * 5), Rotation = Turn(i * 55, 1) * Turn(i % 2 * 25, 0) });
+        const float d = 0.002f; float corner = 0, spin = 0; bool through = true, sane = true;
+        for (int i = 0; i < times.Length; i++)
+        {
+            rail.At(times[i], null, out RailView v); through &= Far(v.Position, rail.Keys[i].Position) < 0.01f && Rot.Degrees(v.Rotation, rail.Keys[i].Rotation) < 0.05f;
+            if (i == 0 || i == times.Length - 1) continue;
+            rail.At(times[i] - d, null, out RailView a); rail.At(times[i] + d, null, out RailView b);
+            corner = Math.Max(corner, Far((v.Position - a.Position) * (1 / d), (b.Position - v.Position) * (1 / d)));
+            Rot before = a.Rotation.Inverse() * v.Rotation, after = v.Rotation.Inverse() * b.Rotation;
+            spin = Math.Max(spin, Rot.Degrees(before, after) / d);
+        }
+        for (float t = -1; t < 10; t += 0.01f) { rail.At(t, null, out RailView v); sane &= v.Position.Finite && v.Fov > 20 && v.Fov < 90; }
+        Console.WriteLine($"  path: speed changes by {corner:F2} m/s and turning by {spin:F2} deg/s across a point");
+        check("path goes through every point", through);
+        check("no sudden change of speed at a point", corner < 1.5f);
+        check("no sudden change of turning at a point", spin < 3);
+        check("path stays sensible everywhere", sane);
+
+        rail.Keys[2].Pass = Pass.Stop;
+        rail.At(4 - 0.01f, null, out RailView s1); rail.At(4 + 0.01f, null, out RailView s2);
+        check("stops at a stop point", Far(s1.Position, s2.Position) / 0.02f < 1);
+        rail.Keys[0].Pass = Pass.Even; rail.At(0.25f, null, out RailView e1); rail.At(0.5f, null, out RailView e2);
+        check("even speed is even", Far(e1.Position * 2, e2.Position) < 0.01f);
+
+        rail.Aim = 7; rail.Keys[1].Hold = Hold.Locked; rail.Keys[1].Actor = 7;
+        Rail copy = Rail.Load(rail.Save());
+        check("path file keeps everything", copy.Aim == 7 && copy.Keys.Count == 5 && copy.Keys[1].Hold == Hold.Locked && copy.Keys[1].Actor == 7 && copy.Keys[2].Pass == Pass.Stop && copy.Keys[4].Fov == 72);
+        Rail old = Rail.Load("R3RAIL 1\n1 60 1 2 3 0 0 0 1\n5 50 4 5 6 0 0 0 1\n");
+        check("paths from version 1.0.0 still open", old.Keys.Count == 2 && old.Keys[1].Position.Z == 6 && old.Keys[0].Hold == Hold.World && old.Aim == -1);
+        RailKey moved = copy.Keys[0]; copy.Move(moved, 20); copy.At(4.8f, null, out RailView m);
+        check("a dragged point changes place in the order", copy.Keys[4] == moved && m.Position.Finite);
+        copy.Move(copy.Keys[0], copy.Keys[1].Time); copy.At(copy.Keys[1].Time, null, out m);
+        check("two points at one moment are safe", m.Position.Finite);
+    }
+
+    static void Scenes(Action<string, bool> check)
+    {
+        var reel = new Reel();
+        check("empty edit", reel.Find(5) == -1 && reel.First == -1 && reel.Black(5) == 0 && !reel.Skips(5, false, out _, out _) && reel.Speed(5) == 1);
+        reel.Put(new Clip { Start = 10, Shot = 1 });
+        reel.Put(new Clip { Start = 30, Shot = 3, Speed = 0.25f, Join = Join.Glide, Title = "50% ~ Über cut\u00e9 1" });
+        reel.Put(new Clip { Start = 20, Skip = true });
+        reel.Put(new Clip { Start = 40, Join = Join.Fade, Look = 2 });
+        reel.Put(new Clip { Start = 50, Skip = true });
+        check("scenes are in order", reel.Clips[1].Start == 20 && reel.Clips[3].Look == 2);
+        check("finds the scene on now", reel.Find(0) == 0 && reel.Find(10) == 0 && reel.Find(29.9f) == 1 && reel.Find(30) == 2 && reel.Find(999) == 4);
+        check("skips a part", reel.Skips(20, false, out float to, out bool ended) && to == 30 && !ended && !reel.Skips(15, false, out _, out _));
+        check("skips it backwards too", reel.Skips(29, true, out to, out ended) && to < 20 && to > 19.9f && !ended);
+        check("stops at the end of the edit", reel.Skips(51, false, out to, out ended) && ended && to < 50 && to > 49.9f && !reel.Skips(to, false, out _, out _));
+        check("speed follows the scene", reel.Speed(12) == 1 && reel.Speed(35) == 0.25f && reel.Speed(45) == 1);
+        check("fade is black at the cut and clear around it", reel.Black(40) > 0.99f && reel.Black(39.99f) > 0.9f && reel.Black(38) == 0 && reel.Black(41) == 0);
+        reel.Words(30, out float at0); string words = reel.Words(30.5f, out float full); reel.Words(31.5f, out float after);
+        check("words come and go in real seconds", at0 == 0 && words.StartsWith("50%") && full > 0.9f && after == 0);
+        Reel copy = Reel.Load(reel.Save());
+        check("edit file keeps everything", copy.Clips.Count == 5 && copy.Clips[2].Title == reel.Clips[2].Title && copy.Clips[2].Speed == 0.25f && copy.Clips[2].Shot == 3 && copy.Clips[1].Skip && copy.Clips[3].Join == Join.Fade && copy.Clips[3].Look == 2);
+        check("bad edit files are safe", Reel.Load(null).Clips.Count == 0 && Reel.Load("R3EDIT 1\nNaN 1\nrubbish").Clips.Count == 0);
+        var glide = new Reel(); glide.Put(new Clip { Start = 0, Speed = 1 }); glide.Put(new Clip { Start = 10, Speed = 0.2f, Join = Join.Glide });
+        check("speed glides", glide.Speed(10) == 1 && glide.Speed(10.3f) < 0.7f && glide.Speed(10.3f) > 0.5f && glide.Speed(10.6f) == 0.2f);
+        var skipAll = new Reel(); skipAll.Put(new Clip { Start = 0, Skip = true });
+        check("an edit with nothing in it cannot loop", skipAll.First == -1 && skipAll.Skips(5, false, out to, out ended) && ended && to == 5);
+        Look mixed = Looks.All[7].Mix(1.5f, new Look { Saturation = -50 });
+        Look none = Looks.All[0].Mix(1, default);
+        check("looks stay inside their limits", mixed.Saturation == -100 && none.Contrast == 0 && none.Exposure == 0 && none.Shadows.Length == 0);
+    }
+
+    static void Shaking(Action<string, bool> check)
+    {
+        foreach (Shake kind in new[] { Shake.Handheld, Shake.Rough, Shake.Engine })
+        {
+            float most = 0, sum = 0; int n = 0;
+            for (float t = 0; t < 600; t += 0.0167f) { Vec v = Shaker.At(kind, t); most = Math.Max(most, v.Length); sum += v.X; n++; }
+            check(kind + " shake is there, small and centred", most > 0.1f && most < 2.2f && Math.Abs(sum / n) < 0.1f);
+        }
+        check("no shake when off, same shake every time", Shaker.At(Shake.Off, 5).Length == 0 && Shaker.At(Shake.Rough, 5.5f).X == Shaker.At(Shake.Rough, 5.5f).X);
+        float Peak(float size, float far) { float most = 0; for (float t = 0; t < 12; t += 0.01f) most = Math.Max(most, Shaker.Blast(t, size, far).Length); return most; }
+        check("near explosions shake more than far ones", Peak(100, 80) > 0.5f && Peak(100, 80) > Peak(100, 800) * 3 && Peak(100, 9000) == 0);
+        check("the jolt waits for the sound", Shaker.Blast(0.9f, 100, 340).Length == 0 && Shaker.Blast(1.1f, 100, 340).Length > 0 && Shaker.Blast(5, 100, 340).Length == 0);
+    }
+
+    static void Heads(Action<string, bool> check)
+    {
+        var track = new Track(); var random = new Random(3);
+        for (int i = 0; i <= 200; i++) track.Add(new Pose(i * 0.05f, new Vec(0, 1, 0), Turn(i * 0.5f + (float)random.NextDouble() * 4 - 2, 1)));
+        float Rough(float seconds) { float sum = 0; for (float t = 2; t < 8; t += 0.05f) sum += Rot.Degrees(Steady.At(track, t, seconds).Rotation, Turn(t * 10, 1)); return sum; }
+        check("head movement gets calmer without lagging", Rough(0.5f) < Rough(0) * 0.5f);
+    }
+}

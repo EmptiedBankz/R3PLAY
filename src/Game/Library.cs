@@ -66,10 +66,9 @@ namespace R3.Game
             try
             {
                 if (Clean(name) == item.Name) return null;
-                string target = FreePath(Folder, name), rail = RailFile(item.File);
+                string target = FreePath(Folder, name);
                 File.Move(item.File, target);
-                if (File.Exists(rail)) File.Move(rail, RailFile(target));
-                if (File.Exists(LampFile(item.File))) File.Move(LampFile(item.File), LampFile(target));
+                foreach (string kind in Extras) if (File.Exists(Path.ChangeExtension(item.File, kind))) File.Move(Path.ChangeExtension(item.File, kind), Path.ChangeExtension(target, kind));
                 return null;
             }
             catch (Exception e) { return "Could not rename it: " + e.Message; }
@@ -80,13 +79,14 @@ namespace R3.Game
             try
             {
                 File.Delete(item.File);
-                if (File.Exists(RailFile(item.File))) File.Delete(RailFile(item.File));
-                if (File.Exists(LampFile(item.File))) File.Delete(LampFile(item.File));
+                foreach (string kind in Extras) if (File.Exists(Path.ChangeExtension(item.File, kind))) File.Delete(Path.ChangeExtension(item.File, kind));
                 return null;
             }
             catch (Exception e) { return "Could not delete it: " + e.Message; }
         }
 
+        private static readonly string[] Extras = { ".r3cam", ".r3light", ".r3edit" };
+        internal static string ReelFile(string recording) => Path.ChangeExtension(recording, ".r3edit");
         internal static string LampFile(string recording) => Path.ChangeExtension(recording, ".r3light");
         internal static string RailFile(string recording) => Path.ChangeExtension(recording, ".r3cam");
     }

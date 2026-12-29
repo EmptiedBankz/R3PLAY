@@ -146,15 +146,15 @@ static class Program
 
     static void Rails()
     {
-        var rail = new Rail(); Check("empty rail", !rail.At(1, out _));
+        var rail = new Rail(); Check("empty rail", !rail.At(1, null, out _));
         rail.Put(new RailKey { Time = 10, Fov = 60, Position = new Vec(100, 0, 0), Rotation = Yaw(90) });
         rail.Put(new RailKey { Time = 0, Fov = 30, Position = new Vec(0, 0, 0), Rotation = Yaw(0) });
         Check("sorted", rail.Keys[0].Time == 0);
-        rail.At(5, out RailKey mid); Check("halfway", Near(mid.Position.X, 50) && Near(mid.Fov, 45) && Rot.Degrees(mid.Rotation, Yaw(45)) < 0.1f);
+        rail.At(5, null, out RailView mid); Check("halfway", Near(mid.Position.X, 50) && Near(mid.Fov, 45) && Rot.Degrees(mid.Rotation, Yaw(45)) < 0.1f);
         rail.Put(new RailKey { Time = 5, Fov = 50, Position = new Vec(50, 80, 0), Rotation = Yaw(10) });
-        rail.At(5, out mid); Check("passes through keys", Near(mid.Position.Y, 80));
-        rail.At(4.999f, out RailKey a); rail.At(5.001f, out RailKey b); Check("no jump at a key", (a.Position - b.Position).Length < 0.1f);
-        rail.At(-5, out mid); Check("holds first", mid.Position.X == 0); rail.At(99, out mid); Check("holds last", mid.Position.X == 100);
+        rail.At(5, null, out mid); Check("passes through keys", Near(mid.Position.Y, 80));
+        rail.At(4.999f, null, out RailView a); rail.At(5.001f, null, out RailView b); Check("no jump at a key", (a.Position - b.Position).Length < 0.1f);
+        rail.At(-5, null, out mid); Check("holds first", mid.Position.X == 0); rail.At(99, null, out mid); Check("holds last", mid.Position.X == 100);
         rail.Put(new RailKey { Time = 5.01f, Fov = 50 }); Check("same moment replaces", rail.Keys.Count == 3);
         Rail back = Rail.Load(rail.Save()); Check("saves and loads", back.Keys.Count == 3 && back.Keys[2].Position.X == 100);
         Check("bad rail file is empty", Rail.Load("junk\n1 2").Keys.Count == 0 && Rail.Load(null).Keys.Count == 0 && Rail.Load("R3RAIL 1\nNaN 1 1 1 1 1 1 1 1").Keys.Count == 0);
@@ -171,7 +171,7 @@ static class Program
 
     static int Main()
     {
-        Motion(); Files(); Clock(); Rails(); Spots(); DirectorTests.Run(Check); DetailTests.Run(Check);
+        Motion(); Files(); Clock(); Rails(); Spots(); DirectorTests.Run(Check); DetailTests.Run(Check); EditTests.Run(Check);
         Console.WriteLine($"{passed} passed, {failed} failed");
         return failed;
     }

@@ -97,28 +97,14 @@ namespace R3.Ui
             (string, Action, Func<bool>) Shot(Shoot s) => (CameraCrew.ShotNames[(int)s], () => crew.Pick(s), () => crew.Shot == s);
             c.Buttons(Shot(Shoot.Orbit), Shot(Shoot.Chase), Shot(Shoot.Cockpit), Shot(Shoot.Flyby));
             c.Buttons(Shot(Shoot.Free), Shot(Shoot.Path), Shot(Shoot.Auto));
-            c.Note("Hold the right mouse button to look around. The wheel zooms, or sets the speed of the free camera (W A S D, Q and E, Shift for fast).", 60);
-            c.Toggle("Follow recorded head movement", () => Settings.FollowHead.Value, v => Settings.FollowHead.Value = v, "While on, your live TrackIR and mouse cannot turn the cockpit view");
-            c.Slider("Field of view", 5, 110, () => Settings.Fov.Value, v => Settings.Fov.Value = Mathf.Round(v), v => v.ToString("0") + "\u00b0");
-            c.Slider("Chase smoothing", 0, 1.5f, () => Settings.Smoothing.Value, v => Settings.Smoothing.Value = v, v => v.ToString("0.00"));
-            c.Slider("Look speed", 0.1f, 4, () => Settings.LookSpeed.Value, v => Settings.LookSpeed.Value = v, v => v.ToString("0.0"), true);
-            c.Slider("Free camera speed", 1, 2000, () => Settings.FlySpeed.Value, v => Settings.FlySpeed.Value = v, v => v.ToString("0") + " m/s", true);
-            c.Title("Director");
-            c.Note("Films the unit you follow by itself, from changing angles.", 26);
-            c.Toggle("Follow weapons", () => Settings.DirectWeapons.Value, v => Settings.DirectWeapons.Value = v, "Rides along with missiles, rockets and bombs until they hit");
-            c.Slider("Weapon cooldown", 0, 180, () => Settings.DirectRest.Value, v => Settings.DirectRest.Value = Mathf.RoundToInt(v / 5) * 5, v => v < 1 ? "none" : v.ToString("0") + " s");
-            c.Toggle("Show enemy shots", () => Settings.DirectShooters.Value, v => Settings.DirectShooters.Value = v, "Cuts to an enemy just before it fires at you");
-            c.Title("Camera path");
-            c.Note(crew.Rail.Keys.Count == 0 ? $"Move the camera somewhere good and add a point. Do it again at a later time, then choose the Path camera." : "Click a point to go there.", 44);
-            c.Button("ADD POINT HERE (" + Settings.AddRail.Name + ")", AddPoint, null, true);
-            for (int i = 0; i < crew.Rail.Keys.Count; i++)
-            {
-                int index = i;
-                RectTransform row = c.Next(36, 4);
-                RailKey key = crew.Rail.Keys[i];
-                ((RectTransform)Kit.Button(row, $"{i + 1}.   {Playhead.Clock(key.Time)}   {key.Fov:0}\u00b0", () => { Head.Jump(key.Time); crew.Pick(Shoot.Path); }, null, null, 15).transform).Fill(0, 0, 46, 0);
-                ((RectTransform)Kit.IconButton(row, Icon.Close, () => { crew.Rail.RemoveAt(index); crew.Save(); FillPage(); }, "Remove this point", null, 16).transform).Pin(1, 0.5f, 0, 0, 40, 36);
-            }
+            c.Note("Hold the right mouse button to look around. The wheel zooms. The free camera flies with W A S D.", 44);
+            c.Slider("Zoom", 5, 110, () => Settings.Fov.Value, v => Settings.Fov.Value = Mathf.Round(v), v => v.ToString("0") + "\u00b0");
+            c.Slider("Smoothness", 0, 1.5f, () => Settings.Glide.Value, v => Settings.Glide.Value = v, v => v < 0.01f ? "off" : (v / 1.5f * 100).ToString("0") + "%");
+            c.Title("Shake");
+            (string, Action, Func<bool>) Kind(string name, Shake shake) => (name, () => { Settings.ShakeKind.Value = (int)shake; FillPage(); }, () => Settings.ShakeKind.Value == (int)shake);
+            c.Buttons(Kind("Off", Shake.Off), Kind("Handheld", Shake.Handheld), Kind("Rough", Shake.Rough), Kind("Engine", Shake.Engine));
+            if (Settings.ShakeKind.Value > 0) c.Slider("Strength", 0.1f, 3, () => Settings.ShakeSize.Value, v => Settings.ShakeSize.Value = v, v => (v * 100).ToString("0") + "%");
+            c.Toggle("Shake from explosions", () => Settings.BlastShake.Value, v => Settings.BlastShake.Value = v, "Nearby explosions shake the camera when their sound arrives");
             c.Title("Follow");
             foreach (string name in Stage.Current.Tape.Players())
             {
@@ -128,33 +114,77 @@ namespace R3.Ui
                     null, () => crew.Target?.Player == true && crew.Target.Pilot == pilot, 15);
                 ((RectTransform)pad.transform).Fill();
             }
-            c.Note("To follow anything else, like a ground unit, click it on the map.", 28);
-            c.Button("OPEN THE MAP (" + Settings.MapKey.Name + ")", () => Stage.Current?.Map.Toggle(), "Opens the game's map. Click any unit to spectate it", true);
+            c.Button("PICK ANYTHING ON THE MAP (" + Settings.MapKey.Name + ")", () => Stage.Current?.Map.Toggle(), "Opens the game's map. Click any unit to follow it");
+            if (Fold(c, "Director settings"))
+            {
+                c.Note("The Director films the unit you follow by itself, from changing angles.", 44);
+                c.Toggle("Follow weapons", () => Settings.DirectWeapons.Value, v => Settings.DirectWeapons.Value = v, "Rides along with missiles, rockets and bombs until they hit");
+                c.Slider("Weapon cooldown", 0, 180, () => Settings.DirectRest.Value, v => Settings.DirectRest.Value = Mathf.RoundToInt(v / 5) * 5, v => v < 1 ? "none" : v.ToString("0") + " s");
+                c.Toggle("Show enemy shots", () => Settings.DirectShooters.Value, v => Settings.DirectShooters.Value = v, "Cuts to an enemy just before it fires at you");
+            }
+            if (Fold(c, "Cockpit head movement"))
+            {
+                c.Toggle("Follow recorded head movement", () => Settings.FollowHead.Value, v => Settings.FollowHead.Value = v, "While on, your live TrackIR and mouse cannot turn the cockpit view");
+                c.Slider("Calm head movement", 0, 1, () => Settings.HeadGlide.Value, v => Settings.HeadGlide.Value = v, v => v < 0.01f ? "off" : (v * 100).ToString("0") + "%");
+            }
+            if (Fold(c, "Camera speeds"))
+            {
+                c.Slider("Look speed", 0.1f, 4, () => Settings.LookSpeed.Value, v => Settings.LookSpeed.Value = v, v => v.ToString("0.0"), true);
+                c.Slider("Free camera speed", 1, 2000, () => Settings.FlySpeed.Value, v => Settings.FlySpeed.Value = v, v => v.ToString("0") + " m/s", true);
+                c.Slider("Chase delay", 0, 1.5f, () => Settings.Smoothing.Value, v => Settings.Smoothing.Value = v, v => v.ToString("0.00") + " s");
+            }
         }
 
         private static readonly (string name, float shape)[] Shapes = { ("Off", 0), ("1.85", 1.85f), ("2.00", 2f), ("2.39", 2.39f), ("2.76", 2.76f) };
 
         private void ViewPage(Column c)
         {
-            c.Title("On screen");
-            c.Toggle("Flight data", () => Settings.FlightData.Value, v => Settings.FlightData.Value = v, "Speed, altitude, heading and G");
-            c.Toggle("Name tags", () => Settings.NameTags.Value, v => Settings.NameTags.Value = v, "Names and distances above units");
-            c.Toggle("Framing guides", () => Settings.Thirds.Value, v => Settings.Thirds.Value = v, "Thirds lines, hidden with the menus");
-            c.Note($"{Settings.Studio.Name} closes the menus and hides all of this too. {Settings.Hide.Name} does the same without closing them. The black bars stay.", 44);
+            c.Title("Look");
+            for (int row = 0; row < Looks.All.Length; row += 3)
+            {
+                var three = new List<(string, Action, Func<bool>)>();
+                for (int i = row; i < row + 3 && i < Looks.All.Length; i++) { int index = i; three.Add((Looks.All[i].Name, () => { Settings.Look.Value = index; if (index > 0) Filters.Unmask(); FillPage(); }, () => Settings.Look.Value == index)); }
+                c.Buttons(three.ToArray());
+            }
+            if (Settings.Look.Value > 0) c.Slider("Strength", 0, 1.5f, () => Settings.LookStrength.Value, v => Settings.LookStrength.Value = v, v => (v * 100).ToString("0") + "%");
+            NightVision goggles = NightVision.i;
+            if (goggles != null) c.Toggle("Night vision", () => goggles != null && goggles.postProcessing.enabled, v => NightVision.Toggle(), "The game turns this on by itself at night. Looks only show without it");
             c.Title("Black bars");
             var items = new List<(string, Action, Func<bool>)>();
             foreach (var s in Shapes) { var shape = s; items.Add((s.name, () => Settings.Bars.Value = shape.shape, () => Mathf.Abs(Settings.Bars.Value - shape.shape) < 0.01f)); }
             c.Buttons(items.ToArray());
-            c.Title("Effects");
-            c.Toggle("Cockpit screens", () => Settings.Screens.Value, v => Settings.Screens.Value = v, "Runs the screens in the cockpit you look through");
-            c.Toggle("Fires and smoke", () => Settings.Fires.Value, v => Settings.Fires.Value = v);
-            c.Toggle("Damage marks", () => Settings.Marks.Value, v => Settings.Marks.Value = v);
-            c.Toggle("Destroyed buildings", () => Settings.Ruins.Value, v => Settings.Ruins.Value = v);
-            c.Toggle("Flares and chaff", () => Settings.Flares.Value, v => Settings.Flares.Value = v);
-            c.Toggle("Bullet hits", () => Settings.Puffs.Value, v => Settings.Puffs.Value = v);
-            c.Toggle("Tracers", () => Settings.Tracers.Value, v => Settings.Tracers.Value = v);
-            c.Toggle("Explosions", () => Settings.Blasts.Value, v => Settings.Blasts.Value = v);
-            c.Toggle("Missile smoke", () => Settings.Trails.Value, v => { Settings.Trails.Value = v; if (!v && Replaying) foreach (Puppet p in Stage.Current.Puppets.Values) p.ClearSmoke(); });
+            if (Fold(c, "Fine tune the picture"))
+            {
+                void Tune(string name, BepInEx.Configuration.ConfigEntry<float> entry, float low, float high) =>
+                    c.Slider(name, low, high, () => entry.Value, v => entry.Value = Mathf.Abs(v) < (high - low) * 0.012f ? 0 : v, v => v == 0 ? "0" : (v / high * 100).ToString("+0;-0"));
+                Tune("Brightness", Settings.Exposure, -3, 3); Tune("Contrast", Settings.Contrast, -60, 60);
+                Tune("Colour", Settings.Saturation, -100, 100); Tune("Warmth", Settings.Warmth, -100, 100);
+                Tune("Dark edges", Settings.Vignette, 0, 1); Tune("Glow", Settings.Glow, 0, 1); Tune("Film grain", Settings.Grain, 0, 1);
+                Tune("Colour fringes", Settings.Fringe, 0, 1); Tune("Lens curve", Settings.Lens, -1, 1);
+                c.Button("RESET FINE TUNING", () =>
+                {
+                    foreach (var entry in new[] { Settings.Exposure, Settings.Contrast, Settings.Saturation, Settings.Warmth, Settings.Vignette, Settings.Glow, Settings.Grain, Settings.Fringe, Settings.Lens }) entry.Value = 0;
+                });
+            }
+            if (Fold(c, "Information on screen"))
+            {
+                c.Toggle("Flight data", () => Settings.FlightData.Value, v => Settings.FlightData.Value = v, "Speed, altitude, heading and G");
+                c.Toggle("Name tags", () => Settings.NameTags.Value, v => Settings.NameTags.Value = v, "Names and distances above units");
+                c.Toggle("Framing guides", () => Settings.Thirds.Value, v => Settings.Thirds.Value = v, "Thirds lines, hidden with the menus");
+                c.Note($"{Settings.Studio.Name} closes the menus and hides all of this too. {Settings.Hide.Name} does the same without closing them. The black bars stay.", 44);
+            }
+            if (Fold(c, "Show or hide effects"))
+            {
+                c.Toggle("Cockpit screens", () => Settings.Screens.Value, v => Settings.Screens.Value = v, "Runs the screens in the cockpit you look through");
+                c.Toggle("Fires and smoke", () => Settings.Fires.Value, v => Settings.Fires.Value = v);
+                c.Toggle("Damage marks", () => Settings.Marks.Value, v => Settings.Marks.Value = v);
+                c.Toggle("Destroyed buildings", () => Settings.Ruins.Value, v => Settings.Ruins.Value = v);
+                c.Toggle("Flares and chaff", () => Settings.Flares.Value, v => Settings.Flares.Value = v);
+                c.Toggle("Bullet hits", () => Settings.Puffs.Value, v => Settings.Puffs.Value = v);
+                c.Toggle("Tracers", () => Settings.Tracers.Value, v => Settings.Tracers.Value = v);
+                c.Toggle("Explosions", () => Settings.Blasts.Value, v => Settings.Blasts.Value = v);
+                c.Toggle("Missile smoke", () => Settings.Trails.Value, v => { Settings.Trails.Value = v; if (!v && Replaying) foreach (Puppet p in Stage.Current.Puppets.Values) p.ClearSmoke(); });
+            }
         }
 
         private void LightsPage(Column c)
@@ -199,6 +229,7 @@ namespace R3.Ui
             c.Choice("Animations", () => Motion.Normal(Settings.Motion.Value), d => Settings.Motion.Value = Motion.Modes[(Array.IndexOf(Motion.Modes, Motion.Normal(Settings.Motion.Value)) + d + 3) % 3]);
             c.Slider("Menu size", 0.7f, 1.5f, () => Settings.UiScale.Value, v => Settings.UiScale.Value = Mathf.Round(v * 20) / 20, v => (v * 100).ToString("0") + "%");
             c.Toggle("Hints", () => Settings.Hints.Value, v => { Settings.Hints.Value = v; if (!v) hintBox.gameObject.SetActive(false); });
+            c.Button("KEYBOARD SHORTCUTS", () => Go(Page.Keys), "See and change every key");
             c.Title("About");
             c.Note("R3PLAY " + Plugin.Version + " by EmptiedBankz", 26);
         }
@@ -206,6 +237,7 @@ namespace R3.Ui
         private void KeysPage(Column c)
         {
             Theme t = Theme.Now;
+            c.Button("BACK TO SETTINGS", () => Go(Page.Settings));
             c.Note("Click a shortcut, then press the new key. Delete clears it, Escape cancels.");
             void List(bool replay)
             {
@@ -228,7 +260,7 @@ namespace R3.Ui
             {
                 new[] { "Look around", "Hold right mouse" }, new[] { "Zoom, or free camera speed", "Mouse wheel" },
                 new[] { "Move free camera", "W A S D" }, new[] { "Free camera down / up", "Q / E" },
-                new[] { "Move faster", "Shift" }, new[] { "Close panel, bring menus back", "Esc" },
+                new[] { "Tilt free camera", "Z / X" }, new[] { "Zoom free camera", "Ctrl + wheel" }, new[] { "Move faster", "Shift" }, new[] { "Close panel, bring menus back", "Esc" },
             })
             {
                 RectTransform row = c.Next(32, 4);

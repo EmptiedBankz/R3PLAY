@@ -8,7 +8,7 @@ namespace R3.Game
 {
     internal enum Shoot { Free, Orbit, Chase, Cockpit, Flyby, Path, Auto }
 
-    internal sealed class CameraCrew
+    internal sealed partial class CameraCrew
     {
         internal static readonly string[] ShotNames = { "Free", "Orbit", "Chase", "Cockpit", "Flyby", "Path", "Director" };
         private sealed class Seat : CameraBaseState
@@ -37,7 +37,7 @@ namespace R3.Game
         private Shoot acting = Shoot.Orbit;
         private Puppet inside;
         private Vec place;
-        private float yaw = 30, pitch = 12, distance = 4, lookYaw, lookPitch, fov = 60;
+        private float yaw = 30, pitch = 12, distance = 4, lookYaw, lookPitch, fov = 60, roll;
         private Quaternion smoothed = Quaternion.identity;
         private bool fresh = true;
         private Vec flybySpot; private bool flybySet;
@@ -56,11 +56,13 @@ namespace R3.Game
             seat = new Seat { Crew = this };
             fov = Settings.Fov.Value;
             foreach (Actor a in stage.Cast) if (a.Body.Count > 0) { TargetId = a.Id; break; }
-            if (Target?.Own != true && stage.Tape.Actors.TryGetValue(stage.Tape.WatchedAt(0), out Actor seen) && seen.Body.Count > 0) TargetId = seen.Id;
+            if (Target?.Own != true && stage.Tape.Actors.TryGetValue(stage.Tape.WatchedAt(0), out Actor watched) && watched.Body.Count > 0) TargetId = watched.Id;
             Rail = new Rail();
             try { string file = Library.RailFile(stage.File); if (File.Exists(file)) Rail = Rail.Load(File.ReadAllText(file)); }
             catch (Exception e) { Plugin.Log.LogWarning("Camera path not loaded: " + e.Message); }
-            place = Convert.ToWorld(SceneSingleton<CameraStateManager>.i.transform.position);
+            LoadReel();
+            place = seen = Convert.ToWorld(SceneSingleton<CameraStateManager>.i.transform.position);
+            aimed = SceneSingleton<CameraStateManager>.i.transform.rotation;
         }
 
         internal Actor Target => stage.Tape.Actors.TryGetValue(TargetId, out Actor a) ? a : null;
@@ -69,11 +71,14 @@ namespace R3.Game
 
         internal void Pick(Shoot shot)
         {
+            Reeling = false;
             if (shot == Shoot.Path && Rail.Keys.Count == 0) { Plugin.Ui?.Say($"Add a path point first ({Settings.AddRail.Name})."); return; }
             if (shot == Shoot.Free)
             {
-                Vector3 now = SceneSingleton<CameraStateManager>.i.transform.eulerAngles;
+                Vector3 now = aimed.eulerAngles;
                 yaw = now.y; pitch = Mathf.DeltaAngle(0, now.x);
+                roll = Shot == Shoot.Path ? Mathf.DeltaAngle(0, now.z) : 0;
+                place = seen;
             }
             else if (Shot == Shoot.Free) { yaw = 30; pitch = 12; }
             Shot = acting = shot;
@@ -93,10 +98,12 @@ namespace R3.Game
             Actor plane = stage.Tape.PlaneOf(pilot, stage.Head.Time);
             if (plane == null) return;
             if (!plane.Present(stage.Head.Time)) stage.Head.Jump(plane.Born + 0.1f);
-            Follow(plane.Id);
+            Watch(plane.Id);
         }
 
-        internal void Follow(int id) { TargetId = id; fresh = true; flybySet = false; lookYaw = lookPitch = 0; }
+        internal void Watch(int id) { Reeling = false; Follow(id); }
+
+        private void Follow(int id) { TargetId = id; fresh = true; flybySet = false; lookYaw = lookPitch = 0; }
 
         internal void Step(int direction)
         {
@@ -106,18 +113,11 @@ namespace R3.Game
             {
                 Actor plane = stage.Tape.PlaneOf(players[((at + direction * i) % count + count) % count], stage.Head.Time);
                 if (plane == null || plane.Id == TargetId || !plane.Present(stage.Head.Time)) continue;
-                Follow(plane.Id);
+                Watch(plane.Id);
                 Plugin.Ui?.Say("Spectating " + plane.Pilot);
                 return;
             }
             Plugin.Ui?.Say("No other player is flying now. Open the map to choose any unit.");
-        }
-
-        internal void AddKey()
-        {
-            Transform t = SceneSingleton<CameraStateManager>.i.transform;
-            Rail.Put(new RailKey { Time = stage.Head.Time, Fov = fov, Position = place, Rotation = t.rotation.Plain() });
-            Save();
         }
 
         internal void Save()
@@ -128,6 +128,7 @@ namespace R3.Game
                 if (Rail.Keys.Count > 0) File.WriteAllText(file, Rail.Save()); else if (File.Exists(file)) File.Delete(file);
             }
             catch (Exception e) { Plugin.Log.LogWarning("Camera path not saved: " + e.Message); }
+            SaveReel();
         }
 
         internal void Hold()
@@ -140,6 +141,7 @@ namespace R3.Game
         {
             float delta = Mathf.Min(Time.unscaledDeltaTime, 0.1f), time = stage.Head.Time;
             if (jumps != stage.Head.Jumps) { jumps = stage.Head.Jumps; fresh = true; flybySet = false; }
+            Clip clip = Playing(time);
             StayWithPlayer(time);
             Actor target = Target;
             if (target != null && !target.Present(time))
@@ -159,8 +161,8 @@ namespace R3.Game
             if (star == null && !directed && shot != Shoot.Free && shot != Shoot.Path) shot = Shoot.Free;
             if (special || still) shot = Shoot.Orbit;
             Seating(cam, shot == Shoot.Cockpit ? star : null);
-            float wanted = Settings.Fov.Value;
-            Quaternion facing = cam.transform.rotation;
+            float zoom = clip != null ? clip.Fov : Settings.Fov.Value, wanted = zoom;
+            Quaternion facing = aimed;
             Now = special ? SceneNames[scene.Angle - Angle.Wing] : still ? "Waiting" : ShotNames[(int)shot];
             Vector3 focus = star != null ? star.Root.position : Convert.ToLocal(place) + facing * Vector3.forward * 100;
             bool clamp = !still && shot != Shoot.Cockpit && shot != Shoot.Path && shot != Shoot.Free;
@@ -175,34 +177,42 @@ namespace R3.Game
                 case Shoot.Free:
                     if (acting != Shoot.Free) { if (fresh) { Vector3 e = facing.eulerAngles; yaw = e.y; pitch = Mathf.DeltaAngle(0, e.x); } }
                     yaw += mx; pitch = Mathf.Clamp(pitch - my, -89, 89);
-                    facing = Quaternion.Euler(pitch, yaw, 0);
-                    if (wheel != 0) Settings.FlySpeed.Value = Mathf.Clamp(Settings.FlySpeed.Value * Mathf.Pow(1.2f, wheel), 1, 2000);
-                    place += (facing * Keys() * (Settings.FlySpeed.Value * (Input.GetKey(KeyCode.LeftShift) ? 5 : 1) * delta)).Plain();
+                    if (Plugin.Ui?.Typing != true) roll = Mathf.DeltaAngle(0, roll + ((Input.GetKey(KeyCode.Z) ? 1 : 0) - (Input.GetKey(KeyCode.X) ? 1 : 0)) * 40 * delta);
+                    Soften(delta);
+                    facing = Quaternion.Euler(softPitch, softYaw, roll);
+                    if (wheel != 0 && Input.GetKey(KeyCode.LeftControl)) Settings.Fov.Value = Mathf.Clamp(Settings.Fov.Value * Mathf.Pow(0.92f, wheel), 5, 110);
+                    else if (wheel != 0) Settings.FlySpeed.Value = Mathf.Clamp(Settings.FlySpeed.Value * Mathf.Pow(1.2f, wheel), 1, 2000);
+                    Vector3 push = facing * Keys() * (Settings.FlySpeed.Value * (Input.GetKey(KeyCode.LeftShift) ? 5 : 1));
+                    drift = Settings.Glide.Value < 0.01f ? push : Vector3.Lerp(drift, push, 1 - Mathf.Exp(-delta / (Settings.Glide.Value * 0.6f)));
+                    place += (drift * delta).Plain();
                     fresh = false;
                     break;
                 case Shoot.Orbit:
                     if (directed && stage.Head.Playing) yaw += delta * 4;
                     yaw += mx; pitch = Mathf.Clamp(pitch - my, -85, 85);
                     distance = Mathf.Clamp(distance * Mathf.Pow(0.88f, wheel), 0.6f, 200);
-                    facing = Quaternion.Euler(pitch, yaw, 0);
-                    place = Convert.ToWorld(star.Root.position - facing * Vector3.forward * (star.Radius * distance * 0.5f));
+                    Soften(delta);
+                    facing = Quaternion.Euler(softPitch, softYaw, 0);
+                    place = Convert.ToWorld(star.Root.position - facing * Vector3.forward * (star.Radius * softDistance * 0.5f));
+                    fresh = false;
                     break;
                 case Shoot.Chase:
                     distance = Mathf.Clamp(distance * Mathf.Pow(0.88f, wheel), 0.6f, 200);
                     lookYaw += mx; lookPitch = Mathf.Clamp(lookPitch - my, -80, 80);
+                    Soften(delta);
                     Vector3 way = star.Velocity(time);
                     Vector3 ahead = way.sqrMagnitude > 100 ? way : star.Root.forward;
                     Quaternion behind = Quaternion.LookRotation(ahead, Mathf.Abs(ahead.normalized.y) > 0.98f ? star.Root.up : Vector3.up);
                     smoothed = fresh ? behind : Quaternion.Slerp(smoothed, behind, 1 - Mathf.Exp(-delta / Mathf.Max(0.01f, Settings.Smoothing.Value)));
                     facing = smoothed * Quaternion.Euler(lookPitch + 8, lookYaw, 0);
-                    place = Convert.ToWorld(star.Root.position + Vector3.up * star.Radius * 0.12f - facing * Vector3.forward * (star.Radius * distance * 0.5f));
+                    place = Convert.ToWorld(star.Root.position + Vector3.up * star.Radius * 0.12f - facing * Vector3.forward * (star.Radius * softDistance * 0.5f));
                     fresh = false;
                     break;
                 case Shoot.Cockpit:
                     Transform eyes = star.Parts.Eyes != null ? star.Parts.Eyes : star.Root;
                     Pose head = default;
                     bool recorded = Settings.FollowHead.Value && star.Actor.Own && stage.Tape.Head.Count > 0
-                        && ((head = stage.Tape.Head.At(time)).State & NodeState.Active) != 0;
+                        && ((head = Steady.At(stage.Tape.Head, time, Settings.HeadGlide.Value * 0.5f)).State & NodeState.Active) != 0;
                     if (recorded)
                     {
                         facing = star.Root.rotation * head.Rotation.Unity();
@@ -221,11 +231,12 @@ namespace R3.Game
                     if (!flybySet || (at - flybySpot).Length > Mathf.Max(900, star.Radius * 40)) PlaceFlyby(star, time);
                     place = flybySpot;
                     facing = Quaternion.LookRotation(star.Root.position - Convert.ToLocal(place));
-                    wanted = Mathf.Clamp(2 * Mathf.Atan2(star.Radius * 2.2f, (at - place).Length) * Mathf.Rad2Deg, 6, Settings.Fov.Value);
+                    wanted = Mathf.Clamp(2 * Mathf.Atan2(star.Radius * 2.2f, (at - place).Length) * Mathf.Rad2Deg, Mathf.Min(6, zoom), zoom);
                     break;
                 case Shoot.Path:
-                    if (!Rail.At(time, out RailKey key)) { acting = Shot = Shoot.Free; break; }
+                    if (!Rail.At(time, Where, out RailView key)) { acting = Shot = Shoot.Free; break; }
                     place = key.Position; facing = key.Rotation.Unity(); fov = wanted = key.Fov;
+                    if (Rail.Aim >= 0 && Where(Rail.Aim, out Vec aim, out _) && (aim - place).Length > 0.5f) facing = Quaternion.LookRotation((aim - place).Unity());
                     break;
             }
             fov = shot == Shoot.Path ? wanted : Mathf.Lerp(fov, wanted, 1 - Mathf.Exp(-delta * 8));
@@ -236,11 +247,13 @@ namespace R3.Game
                 place = Convert.ToWorld(spot);
                 if ((focus - spot).sqrMagnitude > 0.01f) facing = Quaternion.LookRotation(focus - spot);
             }
-            cam.transform.SetPositionAndRotation(spot, facing);
+            Finish(clip, time, shot, ref spot, ref facing);
+            cam.transform.SetPositionAndRotation(spot, facing * Jolt(time, spot));
             cam.cameraVelocity = Vector3.zero;
             cam.mainCamera.fieldOfView = fov;
             cam.cockpitCamRender.fieldOfView = fov;
             cam.windNoiseExternal.volume = 0;
+            stage.Grade(clip != null ? clip.Look : -1);
         }
 
         private static Vector3 Keys()

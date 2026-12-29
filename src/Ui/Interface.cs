@@ -12,7 +12,7 @@ namespace R3.Ui
 {
     internal sealed partial class Interface : MonoBehaviour
     {
-        private enum Page { None, Library, Camera, View, Lights, Settings, Keys }
+        private enum Page { None, Library, Camera, Edit, View, Lights, Settings, Keys }
         private const float HeaderHeight = 58, DeckHeight = 136, PanelWidth = 470;
 
         private RectTransform root, page, hintBox, overlay;
@@ -93,6 +93,7 @@ namespace R3.Ui
             Motion.Mode = Motion.Normal(builtMotion);
             scaler.referenceResolution = new Vector2(1920, 1080) / builtScale;
             overlay = Kit.Rect("Overlays", root).Fill();
+            BuildMovie(overlay);
             BuildFrame(overlay);
             BuildTags(overlay);
             BuildData();
@@ -129,17 +130,17 @@ namespace R3.Ui
                 float at = 0;
                 box.gameObject.AddComponent<Live>().Tick = () =>
                 {
-                    at = Motion.Approach(at, open == which ? 1 : 0, Mathf.Min(0.05f, Time.unscaledDeltaTime), 0.2f);
+                    at = Motion.Approach(at, open == which || open == Page.Keys && which == Page.Settings ? 1 : 0, Mathf.Min(0.05f, Time.unscaledDeltaTime), 0.2f);
                     line.rectTransform.localScale = new Vector3(at, 1, 1);
                 };
                 Kit.Press(box, null, () => Go(open == which ? Page.None : which)).On = Color.clear;
             }
             Tab(Page.Library, Icon.Library, "LIBRARY");
             Tab(Page.Camera, Icon.Camera, "CAMERA");
+            Tab(Page.Edit, Icon.Edit, "EDIT");
             Tab(Page.View, Icon.Eye, "PICTURE");
             Tab(Page.Lights, Icon.Lights, "LIGHTS");
             Tab(Page.Settings, Icon.Settings, "SETTINGS");
-            Tab(Page.Keys, Icon.Help, "KEYS");
             ((RectTransform)Kit.IconButton(bar, Icon.Close, () => SetShown(false), "Close the menus (" + Settings.Studio.Name + ")", null, 20).transform).Pin(1, 0.5f, -14, 0, 40, 36);
             Pad record = Kit.Button(bar, "", ToggleRecording, "Start or stop recording (" + Settings.Record.Name + ")", () => Plugin.Recorder.Running, 16);
             ((RectTransform)record.transform).Pin(1, 0.5f, -64, 0, 150, 36);
@@ -162,24 +163,38 @@ namespace R3.Ui
 
         private void Go(Page to)
         {
-            if ((to == Page.Camera || to == Page.Lights) && !Replaying) { Say("Open a replay first."); return; }
+            if ((to == Page.Camera || to == Page.Edit || to == Page.Lights) && !Replaying) { Say("Open a replay first."); return; }
             open = to;
             if (to != Page.None) FillPage();
         }
 
+        private Page filled;
+        private RectTransform scrolled;
+
         private void FillPage()
         {
             capture = null;
+            float at = filled == open && scrolled != null ? scrolled.anchoredPosition.y : 0;
+            filled = open; scrolled = null;
+            Compose();
+            if (scrolled == null || at <= 0) return;
+            float room = ((RectTransform)scrolled.parent).rect.height;
+            scrolled.anchoredPosition = new Vector2(0, Mathf.Clamp(at, 0, Mathf.Max(0, scrolled.sizeDelta.y - room)));
+        }
+
+        private void Compose()
+        {
             for (int i = page.childCount - 1; i >= 0; i--) { GameObject old = page.GetChild(i).gameObject; old.SetActive(false); Destroy(old); }
             RectTransform content;
             switch (open)
             {
                 case Page.Library: LibraryPage(); return;
-                case Page.Camera: Kit.Scroll(page, out content).Fill(); CameraPage(new Column(content)); return;
-                case Page.View: Kit.Scroll(page, out content).Fill(); ViewPage(new Column(content)); return;
-                case Page.Lights: Kit.Scroll(page, out content).Fill(); LightsPage(new Column(content)); return;
-                case Page.Settings: Kit.Scroll(page, out content).Fill(); SettingsPage(new Column(content)); return;
-                case Page.Keys: Kit.Scroll(page, out content).Fill(); KeysPage(new Column(content)); return;
+                case Page.Camera: Kit.Scroll(page, out content).Fill(); scrolled = content; CameraPage(new Column(content)); return;
+                case Page.Edit: Kit.Scroll(page, out content).Fill(); scrolled = content; EditPage(new Column(content)); return;
+                case Page.View: Kit.Scroll(page, out content).Fill(); scrolled = content; ViewPage(new Column(content)); return;
+                case Page.Lights: Kit.Scroll(page, out content).Fill(); scrolled = content; LightsPage(new Column(content)); return;
+                case Page.Settings: Kit.Scroll(page, out content).Fill(); scrolled = content; SettingsPage(new Column(content)); return;
+                case Page.Keys: Kit.Scroll(page, out content).Fill(); scrolled = content; KeysPage(new Column(content)); return;
             }
         }
 
@@ -296,7 +311,7 @@ namespace R3.Ui
             reportAt = Time.unscaledTime + 1;
             Plugin.Log.LogInfo(on ? "R3PLAY opened" : "R3PLAY closed");
             if (on) hidden = false;
-            if (on && (open == Page.Camera || open == Page.Lights) && !Replaying) open = Page.Library;
+            if (on && (open == Page.Camera || open == Page.Edit || open == Page.Lights) && !Replaying) open = Page.Library;
             if (on && open == Page.None && !Replaying) open = Page.Library;
             if (on && open != Page.None) FillPage();
         }
@@ -325,7 +340,7 @@ namespace R3.Ui
             {
                 wasReplay = replay;
                 shown = replay; hidden = false; open = Page.None; exitUntil = 0;
-
+                pickedClip = null; pickedKey = null; pathTab = false;
             }
             Shortcuts(replay);
             bool busy = Stage.Busy && !replay;
@@ -349,6 +364,9 @@ namespace R3.Ui
             if (dataBox.gameObject.activeSelf) dataBox.GetComponent<RectTransform>().anchoredPosition = dataBox.Rest;
             if (mapOpen) Stage.Current.Map.Tick();
             UpdateFrame(replay && !mapOpen);
+            UpdateMovie(replay && !mapOpen);
+            UpdateDots(replay && visible);
+            if (deck.gameObject.activeSelf) UpdatePegs();
             UpdateTags(replay && visible && Settings.NameTags.Value);
             if (hintBox.gameObject.activeSelf) PlaceHint();
             Cursors(replay, visible, mapOpen);
@@ -429,6 +447,8 @@ namespace R3.Ui
             if (Settings.NextTarget.Pressed) crew.Step(1);
             if (Settings.PreviousTarget.Pressed) crew.Step(-1);
             if (Settings.AddRail.Pressed) AddPoint();
+            if (Settings.AddScene.Pressed) AddScene();
+            if (Settings.PlayEdit.Pressed) TogglePlay();
             if (Settings.LampsKey.Pressed) { Settings.Lamps.Value = !Settings.Lamps.Value; Say(Settings.Lamps.Value ? "Studio lights on." : "Studio lights off."); }
             if (Settings.SoundKey.Pressed) { Settings.Sound.Value = !Settings.Sound.Value; Say(Settings.Sound.Value ? "Sound on." : "Sound off."); }
             if (Settings.BarsKey.Pressed) Settings.Bars.Value = Settings.Bars.Value > 0 ? 0 : 2.39f;
@@ -440,13 +460,6 @@ namespace R3.Ui
             Playhead head = Stage.Current.Head;
             head.Playing = false;
             head.Jump(head.Time + direction / 30f);
-        }
-
-        private void AddPoint()
-        {
-            Stage.Current.Crew.AddKey();
-            Say($"Path point {Stage.Current.Crew.Rail.Keys.Count} saved at {Playhead.Clock(Stage.Current.Head.Time)}.");
-            if (open == Page.Camera && shown) FillPage();
         }
     }
 }

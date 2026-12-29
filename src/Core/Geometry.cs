@@ -20,6 +20,17 @@ namespace R3.Core
         public Rot(float x, float y, float z, float w) { X = x; Y = y; Z = z; W = w; }
         public static readonly Rot Identity = new Rot(0, 0, 0, 1);
 
+        public Rot Inverse() => new Rot(-X, -Y, -Z, W);
+        public Rot Near(Rot other) => Dot(this, other) < 0 ? new Rot(-X, -Y, -Z, -W) : this;
+        public static Rot operator *(Rot a, Rot b) => new Rot(
+            a.W * b.X + a.X * b.W + a.Y * b.Z - a.Z * b.Y, a.W * b.Y + a.Y * b.W + a.Z * b.X - a.X * b.Z,
+            a.W * b.Z + a.Z * b.W + a.X * b.Y - a.Y * b.X, a.W * b.W - a.X * b.X - a.Y * b.Y - a.Z * b.Z);
+        public static Vec operator *(Rot r, Vec v)
+        {
+            Rot turned = r * new Rot(v.X, v.Y, v.Z, 0) * r.Inverse();
+            return new Vec(turned.X, turned.Y, turned.Z);
+        }
+
         public static float Dot(Rot a, Rot b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z + a.W * b.W;
 
         public static float Degrees(Rot a, Rot b)

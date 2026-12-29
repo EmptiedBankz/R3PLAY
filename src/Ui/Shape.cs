@@ -6,7 +6,7 @@ namespace R3.Ui;
 internal enum Icon
 {
     Library,Record,Camera,Events,Scene,Lights,Settings,Help,Play,Pause,FrameBack,FrameNext,SkipBack,SkipForward,
-    Loop,MarkIn,MarkOut,Close,Minus,Plus,Eye,Check
+    Loop,MarkIn,MarkOut,Close,Minus,Plus,Eye,Check,Edit
 }
 
 internal sealed class Shape
@@ -116,6 +116,7 @@ internal sealed class Shape
             case Icon.Minus:return s.Line(6,12,18,12);
             case Icon.Plus:return s.Line(6,12,18,12).Line(12,6,12,18);
             case Icon.Eye:return s.Arc(12,15.6f,10.4f,9.6f,205,335).Arc(12,8.4f,10.4f,9.6f,25,155).Disc(12,12,2.8f);
+            case Icon.Edit:return s.Line(3,5.5f,21,5.5f,21,18.5f,3,18.5f,3,5.5f).Line(8,5.5f,8,18.5f).Line(16,5.5f,16,18.5f).Line(3,12,8,12).Line(16,12,21,12);
             default:return s.Line(5.5f,12.5f,10,17,18.5f,7.5f);
         }
     }

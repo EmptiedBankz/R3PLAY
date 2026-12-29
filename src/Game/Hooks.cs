@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace R3.Game
 {
-
     [HarmonyPatch(typeof(BulletSim), nameof(BulletSim.AddBullet))]
     internal static class TracerFired
     {

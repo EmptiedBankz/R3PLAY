@@ -288,6 +288,19 @@ namespace R3.Ui
             Kit.Text(Next(24, 6), text.ToUpperInvariant(), 14, T.Accent, TextAlignmentOptions.MidlineLeft, true).characterSpacing = 6;
         }
 
+        internal void Label(string text) => Kit.Text(Next(22, 4), text, 16, T.Text).rectTransform.Fill(12, 0, 0, 0);
+
+        internal void Fold(string text, bool on, Action click)
+        {
+            if (y > 0) y += 8;
+            Image box = Kit.Box("Fold", Next(38), new Color(1, 1, 1, 0.03f));
+            box.rectTransform.Fill();
+            Kit.Text(box.transform, text, 16, T.Dim, TextAlignmentOptions.MidlineLeft, true).rectTransform.Fill(12, 0, 44, 0);
+            Image sign = Kit.Picture(box.transform, on ? Icon.Minus : Icon.Plus, 18, T.Dim);
+            sign.rectTransform.Pin(1, 0.5f, -14, 0, 18, 18);
+            Kit.Press(box, null, click).On = box.color;
+        }
+
         internal TextMeshProUGUI Note(string text, float height = 44)
         {
             TextMeshProUGUI label = Kit.Text(Next(height), text, 15, T.Dim, TextAlignmentOptions.TopLeft);
