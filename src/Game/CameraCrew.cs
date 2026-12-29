@@ -139,7 +139,7 @@ namespace R3.Game
 
         private void Film(CameraStateManager cam)
         {
-            float delta = Mathf.Min(Time.unscaledDeltaTime, 0.1f), time = stage.Head.Time;
+            float delta = Mathf.Min(Clock.Delta, 0.1f), time = stage.Head.Time;
             if (jumps != stage.Head.Jumps) { jumps = stage.Head.Jumps; fresh = true; flybySet = false; }
             Clip clip = Playing(time);
             StayWithPlayer(time);

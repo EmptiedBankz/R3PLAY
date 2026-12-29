@@ -36,6 +36,7 @@ namespace R3.Ui
         {
             get
             {
+                if (Export.Running) return true;
                 GameObject picked = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
                 return picked != null && picked.TryGetComponent(out TMP_InputField field) && field.isFocused;
             }
@@ -62,6 +63,7 @@ namespace R3.Ui
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             root = canvasRect;
             Build();
+            StartCoroutine(Ends());
             Plugin.Log.LogInfo($"Interface built. Screen {Screen.width}x{Screen.height}");
             foreach (string clash in Settings.OtherMods()) Plugin.Log.LogWarning("Key clash: " + clash);
         }
@@ -88,7 +90,7 @@ namespace R3.Ui
         private void Build()
         {
             for (int i = root.childCount - 1; i >= 0; i--) { GameObject old = root.GetChild(i).gameObject; old.SetActive(false); Destroy(old); }
-            capture = null; hintOwner = null; rebuilt = true;
+            capture = null; saving = null; hintOwner = null; rebuilt = true;
             builtTheme = Settings.Theme.Value; builtMotion = Settings.Motion.Value; builtScale = Settings.UiScale.Value;
             Motion.Mode = Motion.Normal(builtMotion);
             scaler.referenceResolution = new Vector2(1920, 1080) / builtScale;
@@ -340,7 +342,7 @@ namespace R3.Ui
             {
                 wasReplay = replay;
                 shown = replay; hidden = false; open = Page.None; exitUntil = 0;
-                pickedClip = null; pickedKey = null; pathTab = false;
+                pickedClip = null; pickedKey = null; pathTab = videoTab = false;
             }
             Shortcuts(replay);
             bool busy = Stage.Busy && !replay;
@@ -402,6 +404,7 @@ namespace R3.Ui
 
         private void Shortcuts(bool replay)
         {
+            if (Export.Running) { if (Input.GetKeyDown(KeyCode.Escape)) Export.Current.Cancel(); return; }
             if (Capturing()) return;
             if (Typing) return;
             if (Settings.Studio.Pressed)

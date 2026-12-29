@@ -69,7 +69,7 @@ namespace R3
         internal static ConfigEntry<bool> Marks, Fires, Ruins, Flares, Puffs, Screens, Sound, Lamps;
         internal static ConfigEntry<float> Volume, CockpitLamp;
         internal static ConfigEntry<string> Motion;
-        internal static ConfigEntry<int> ShakeKind, Look;
+        internal static ConfigEntry<int> ShakeKind, Look, VideoHeight, VideoFps;
         internal static ConfigEntry<bool> BlastShake;
         internal static ConfigEntry<float> Glide, HeadGlide, ShakeSize, LookStrength, Exposure, Contrast, Saturation, Warmth, Vignette, Glow, Grain, Fringe, Lens;
 
@@ -130,6 +130,8 @@ namespace R3
             Glow = Part("Picture", "Glow", 0, 0, 1, "Added to the look.");
             Grain = Part("Picture", "Film grain", 0, 0, 1, "Added to the look.");
             Fringe = Part("Picture", "Colour fringes", 0, 0, 1, "Added to the look.");
+            VideoHeight = file.Bind("Video", "Picture height", 1080, new ConfigDescription("Height of a saved video, 0 is as large as the screen.", new AcceptableValueList<int>(0, 720, 1080)));
+            VideoFps = file.Bind("Video", "Frames per second", 60, new ConfigDescription("Frames per second of a saved video.", new AcceptableValueList<int>(30, 60)));
             Lens = Part("Picture", "Lens curve", 0, -1, 1, "Added to the look.");
 
             DirectWeapons = file.Bind("Director", "Follow weapons", true, "The Director follows missiles, rockets and bombs fired by the unit you are watching.");

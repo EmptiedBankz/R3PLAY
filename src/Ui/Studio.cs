@@ -34,7 +34,7 @@ namespace R3.Ui
 
     internal sealed partial class Interface
     {
-        private bool pathTab;
+        private bool pathTab, videoTab;
         private Clip pickedClip;
         private RailKey pickedKey;
         private readonly HashSet<string> unfolded = new HashSet<string>();
@@ -55,8 +55,8 @@ namespace R3.Ui
         private void EditPage(Column c)
         {
             if (Crew == null) return;
-            c.Buttons(("SCENES", () => { pathTab = false; FillPage(); }, () => !pathTab), ("CAMERA PATH", () => { pathTab = true; FillPage(); }, () => pathTab));
-            if (pathTab) PathPage(c); else ScenesPage(c);
+            c.Buttons(("SCENES", () => { pathTab = videoTab = false; FillPage(); }, () => !pathTab && !videoTab), ("PATH", () => { pathTab = true; videoTab = false; FillPage(); }, () => pathTab), ("VIDEO", () => { pathTab = false; videoTab = true; FillPage(); }, () => videoTab));
+            if (videoTab) VideoPage(c); else if (pathTab) PathPage(c); else ScenesPage(c);
         }
 
         private void ScenesPage(Column c)
@@ -64,7 +64,7 @@ namespace R3.Ui
             CameraCrew crew = Crew;
             IReadOnlyList<Clip> clips = crew.Reel.Clips;
             if (clips.Count == 0)
-                c.Note("Make a movie in three steps:\n\n1.  Pause at a good moment and choose a camera.\n2.  Add a scene. It saves the camera and speed you see.\n3.  Go further on and add the next one. Then press play.", 130);
+                c.Note("Make a movie in three steps:\n\n1.  Pause at a good moment and choose a camera.\n2.  Add a scene. It saves the camera and speed you see.\n3.  Go further on and add the next one. Then press play.\n\nWhen you like it, open VIDEO to save it as a file.", 170);
             c.Button("ADD SCENE HERE (" + Settings.AddScene.Name + ")", AddScene, "Saves the camera, zoom and speed you see now", true);
             if (clips.Count == 0) return;
             Pad play = c.Button("", TogglePlay, "Plays your scenes one after another (" + Settings.PlayEdit.Name + ")");
@@ -172,7 +172,7 @@ namespace R3.Ui
         {
             pickedClip = Crew.AddClip();
             Say($"Scene {IndexOf(Crew.Reel.Clips, pickedClip) + 1} starts at {Playhead.Clock(pickedClip.Start)}.");
-            pathTab = false;
+            pathTab = videoTab = false;
             if (open == Page.Edit && shown) FillPage();
         }
 
@@ -180,7 +180,7 @@ namespace R3.Ui
         {
             pickedKey = Crew.AddKey();
             Say($"Path point {IndexOf(Crew.Rail.Keys, pickedKey) + 1} saved at {Playhead.Clock(pickedKey.Time)}.");
-            pathTab = true;
+            pathTab = true; videoTab = false;
             if (open == Page.Edit && shown) FillPage();
         }
 

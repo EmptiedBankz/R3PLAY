@@ -60,6 +60,19 @@ namespace R3.Core
             return true;
         }
 
+        public float Lasts(float length)
+        {
+            float time = First, seconds = 0;
+            if (time < 0) return 0;
+            while (time < length)
+            {
+                if (Skips(time, false, out float to, out bool ended)) { if (ended) break; time = to; }
+                float step = Math.Min(0.05f, Math.Max(0.002f, 0.05f / Pace(Speed(time))));
+                seconds += step; time += step * Speed(time);
+            }
+            return seconds;
+        }
+
         public float Speed(float time)
         {
             int at = Find(time);

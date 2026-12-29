@@ -13,6 +13,7 @@
 - Spectate anyone: pick a player from the list, or open the game's own map and click any unit
 - Pause, rewind, slow motion, reverse playback and loops
 - **Built-in editor**: put scenes together with cuts, glides and fades, each with its own camera, speed, look and words on screen
+- **Save as video**: export your edit as an MP4 with sound, up to 60 frames per second, always smooth
 - Free, orbit, chase, cockpit, flyby and path cameras
 - A **Director** camera that films your flight by itself: it follows your weapons to the target and shows enemies just before they fire
 - Head tracking (TrackIR and similar) recorded and played back in the cockpit
@@ -38,8 +39,9 @@ A small **REC** light shows at the top middle while you record. To move it, open
 1. Open a recording, press **F8** if the menus are hidden, and open **EDIT**.
 2. Pause where a scene should start, pick a camera and press **V**. Do that for every scene. Click a scene to change its look, speed, words or how it starts.
 3. Press **P** to play your edit. Your edit is saved with the recording.
+4. Open **VIDEO** and press **SAVE VIDEO** to get an MP4 with sound, in `Videos\R3PLAY`. Without scenes it saves the whole recording, or your loop, with the camera you see.
 
-R3PLAY does not make a video file by itself. Press **F8** to close the menus, then **P**, and record the screen with a program such as OBS.
+The replay plays slowly while it saves, but the video is smooth. Press **Esc** to stop. It uses the video encoder in Windows, so there is nothing else to install (Windows N needs the Media Feature Pack).
 
 ## Keys
 | Key | Action |

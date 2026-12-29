@@ -12,7 +12,7 @@ static class EditTests
 
     public static void Run(Action<string, bool> check)
     {
-        Turning(check); Path(check); Scenes(check); Shaking(check); Heads(check);
+        Turning(check); Path(check); Scenes(check); Shaking(check); Videos(check); Heads(check);
     }
 
     static void Turning(Action<string, bool> check)
@@ -110,6 +110,56 @@ static class EditTests
         Look mixed = Looks.All[7].Mix(1.5f, new Look { Saturation = -50 });
         Look none = Looks.All[0].Mix(1, default);
         check("looks stay inside their limits", mixed.Saturation == -100 && none.Contrast == 0 && none.Exposure == 0 && none.Shadows.Length == 0);
+    }
+
+    static void Videos(Action<string, bool> check)
+    {
+        var reel = new Reel(); reel.Put(new Clip { Start = 10 }); reel.Put(new Clip { Start = 20, Skip = true }); reel.Put(new Clip { Start = 30, Speed = 0.5f }); reel.Put(new Clip { Start = 34, Speed = 4 });
+        check("length of an edit", Math.Abs(reel.Lasts(54) - 23) < 0.3f && new Reel().Lasts(50) == 0);
+        byte[] rgba = new byte[4 * 2 * 4], yuv = new byte[4 * 2 * 3 / 2];
+        void Fill(int from, byte r, byte g, byte b) { for (int i = from; i < from + 4; i++) { rgba[i * 4] = r; rgba[i * 4 + 1] = g; rgba[i * 4 + 2] = b; } }
+        bool Near(int a, int b) => Math.Abs(a - b) <= 1;
+        Fill(0, 255, 255, 255); Fill(4, 0, 0, 0); Footage.Colours(rgba, yuv, 4, 2, false);
+        check("white and black", Near(yuv[0], 235) && Near(yuv[4], 16) && Near(yuv[8], 128) && Near(yuv[9], 128));
+        Footage.Colours(rgba, yuv, 4, 2, true); check("upside down", Near(yuv[0], 16) && Near(yuv[4], 235));
+        Fill(0, 255, 0, 0); Fill(4, 255, 0, 0); Footage.Colours(rgba, yuv, 4, 2, false); check("red", Near(yuv[0], 63) && Near(yuv[8], 102) && Near(yuv[9], 240));
+        Fill(0, 0, 0, 255); Fill(4, 0, 0, 255); Footage.Colours(rgba, yuv, 4, 2, false); check("blue", Near(yuv[0], 32) && Near(yuv[8], 240) && Near(yuv[9], 118));
+        foreach (int rate in new[] { 44100, 48000, 96000, 192000, 32000 })
+        {
+            var mix = new Mixdown(2, rate); int made = 0; float jump = 0, before = 0; bool first = true;
+            for (int block = 0; block < 60; block++)
+            {
+                int n = rate / 60; var s = new float[n * 2];
+                for (int i = 0; i < n; i++) s[i * 2] = s[i * 2 + 1] = (float)Math.Sin((block * n + i) * 2 * Math.PI * 440 / rate) * 0.5f;
+                short[] got = mix.Add(s, s.Length); made += got.Length / 2;
+                for (int i = 0; i < got.Length; i += 2) { float v = got[i] / 32767f; if (!first) jump = Math.Max(jump, Math.Abs(v - before)); before = v; first = false; }
+            }
+            check("sound at " + rate, Math.Abs(made - (double)mix.Rate * (rate / 60 * 60) / rate) < 3 && jump < 0.034f);
+        }
+        short[] six = new Mixdown(6, 48000).Add(new[] { 0, 0, 0.5f, 1, 0, 0 }, 6); check("voices in the centre reach both sides", six.Length == 2 && six[0] == six[1] && Math.Abs(six[0] - 11585) < 3);
+        string file = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "test.mp4"); string problem = "";
+        var work = new System.Threading.Thread(() =>
+        {
+            try
+            {
+                const int w = 1280, h = 720; byte[] p = new byte[w * h * 4], q = new byte[w * h * 3 / 2]; var mix = new Mixdown(2, 48000);
+                using (var mp4 = new Mp4(file, w, h, 60, Footage.Bits(w, h, 60), 48000))
+                {
+                    for (int f = 0; f < 120; f++)
+                    {
+                        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int i = (y * w + x) * 4; bool box = x >= f * 8 && x < f * 8 + 100 && y < 100; p[i] = (byte)(box ? 255 : 200); p[i + 1] = (byte)(box ? 0 : 100); p[i + 2] = (byte)(box ? 0 : 50); }
+                        Footage.Colours(p, q, w, h, false); mp4.Add(q, q.Length);
+                        var s = new float[1600]; for (int i = 0; i < 800; i++) s[i * 2] = s[i * 2 + 1] = (float)Math.Sin((f * 800 + i) * 2 * Math.PI * 440 / 48000) * 0.5f;
+                        mp4.Add(mix.Add(s, s.Length));
+                    }
+                    mp4.Finish();
+                }
+            }
+            catch (Exception e) { problem = e.ToString(); }
+        });
+        work.Start(); work.Join();
+        if (problem.Length > 0) Console.WriteLine(problem);
+        check("video file is written", problem.Length == 0 && new System.IO.FileInfo(file).Length > 10000);
     }
 
     static void Shaking(Action<string, bool> check)

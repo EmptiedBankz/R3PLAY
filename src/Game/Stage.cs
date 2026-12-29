@@ -180,7 +180,7 @@ namespace R3.Game
                 if (Doing.Length == 0) Leave().Forget();
                 return;
             }
-            Head.Advance(Time.unscaledDeltaTime);
+            Head.Advance(Clock.Delta);
             Crew.Cut();
             float pace = Head.Playing && !Head.Reverse ? Mathf.Min(4, Head.Speed) : 0;
             if (!Mathf.Approximately(Time.timeScale, pace)) Time.timeScale = pace;
@@ -188,7 +188,7 @@ namespace R3.Game
             seenJumps = Head.Jumps;
             float time = Head.Time;
             if (jumped) ClearEffects();
-            Hire(time, jumped ? 30 : 3);
+            Hire(time, Export.Running ? 5000 : jumped ? 30 : 3);
             Vector3 camera = SceneSingleton<CameraStateManager>.i.transform.position;
             bool forward = Head.Playing && !Head.Reverse;
             foreach (Puppet p in Puppets.Values)

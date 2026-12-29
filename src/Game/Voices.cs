@@ -63,7 +63,7 @@ namespace R3.Game
                 float closing = c.Distance < 0 || jumped || Time.deltaTime <= 0 ? 0 : (distance - c.Distance) / Time.deltaTime;
                 c.Distance = distance;
                 float shift = p.Inside || Mathf.Abs(closing) > 1500 ? 1 : Mathf.Clamp(343f / Mathf.Max(100, 343f + closing), 0.5f, 2);
-                c.Doppler = jumped ? 1 : Mathf.Lerp(c.Doppler, shift, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 8));
+                c.Doppler = jumped ? 1 : Mathf.Lerp(c.Doppler, shift, 1 - Mathf.Exp(-Clock.Delta * 8));
                 float speed = p.Velocity(time).magnitude, facing = distance > 0.1f ? Vector3.Dot(toward / distance, p.Root.forward) : 0;
                 var h = new Hearing
                 {
