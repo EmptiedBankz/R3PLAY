@@ -14,6 +14,14 @@ static class DetailTests
         l.Add(1, 10); l.Add(1.2f, 20); l.Add(9, 50); l.Add(8, 99);
         check("level blends quick changes and holds gaps", l.At(0.5f, 7) == 7 && Near(l.At(1.1f), 15, 0.01f) && l.At(5) == 20 && l.At(9) == 50 && l.At(99) == 50 && l.Count == 3);
 
+        var road = new Track();
+        road.Add(new Pose(0, new Vec(0, 5, 0), Rot.Identity, NodeState.Active)); road.Add(new Pose(10, new Vec(0, 5, 100), Rot.Identity, NodeState.Active));
+        road.Add(new Pose(20, new Vec(0, 5, 60), Rot.Identity, NodeState.Active)); road.Add(new Pose(21, new Vec(0, 5, 960), Rot.Identity, NodeState.Active));
+        road.Add(new Pose(31, new Vec(0, -95, 960), Rot.Identity, NodeState.Active));
+        var meter = new Odometer(road, 30);
+        check("wheels roll with the distance driven", Near((float)meter.At(5), 50) && Near((float)meter.At(10), 100) && Near(meter.Speed(5), 10));
+        check("wheels turn back in reverse", Near((float)meter.At(20), 60) && Near(meter.Speed(15), -4));
+        check("being carried or falling does not roll", Near((float)meter.At(25), 60) && Near((float)meter.At(99), 60) && new Odometer(new Track(), 30).At(3) == 0);
         var spots = new List<Hearth.Spot>();
         for (int i = 0; i < 300; i++) spots.Add(new Hearth.Spot { Fire = new Fire { Id = i, Time = i }, Distance = 500 + i, Lit = i < 90 });
         spots.Add(new Hearth.Spot { Fire = new Fire { Id = 900, Time = 999 }, Distance = 1200 });

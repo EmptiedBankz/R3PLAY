@@ -34,6 +34,7 @@ namespace R3.Game
         internal readonly List<ModelBank.Twin> Twins = new List<ModelBank.Twin>();
         private readonly List<Transform> sources = new List<Transform>();
         private PuppetDress dress;
+        private PuppetWheels wheels;
 
         internal Transform Piece(int node) => node >= 0 && node < pieces.Length ? pieces[node] : null;
         internal Renderer Skin(int node) => node >= 0 && node < renderers.Length ? renderers[node] : null;
@@ -84,6 +85,7 @@ namespace R3.Game
             trailAt = new float[Parts.Trails.Length];
             Seat(false);
             dress = new PuppetDress(this);
+            wheels = new PuppetWheels(this, Twins[0]);
             Thing.SetActive(false);
             if (actor.Kind == ActorKind.Aircraft) Paint(definition).Forget();
         }
@@ -128,6 +130,7 @@ namespace R3.Game
                 Apply(i, piece, playing);
             }
             dress.Tick(time);
+            wheels.Tick(time, jumped, every == 1);
         }
 
         private void Apply(int i, Pose pose, bool playing)
