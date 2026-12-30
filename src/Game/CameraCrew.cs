@@ -58,7 +58,8 @@ namespace R3.Game
             foreach (Actor a in stage.Cast) if (a.Body.Count > 0) { TargetId = a.Id; break; }
             if (Target?.Own != true && stage.Tape.Actors.TryGetValue(stage.Tape.WatchedAt(0), out Actor watched) && watched.Body.Count > 0) TargetId = watched.Id;
             Rail = new Rail();
-            try { string file = Library.RailFile(stage.File); if (File.Exists(file)) Rail = Rail.Load(File.ReadAllText(file)); }
+            railKeeper = new Keeper(Library.RailFile(stage.File), () => Rail.Keys.Count > 0 ? Rail.Save() : "") { Trouble = p => Troubled("Camera path", p) };
+            try { Rail = Rail.Load(railKeeper.Read(t => Rail.Load(t).Keys.Count > 0)); }
             catch (Exception e) { Plugin.Log.LogWarning("Camera path not loaded: " + e.Message); }
             LoadReel();
             place = seen = Convert.ToWorld(SceneSingleton<CameraStateManager>.i.transform.position);
@@ -81,6 +82,7 @@ namespace R3.Game
                 place = seen;
             }
             else if (Shot == Shoot.Free) { yaw = 30; pitch = 12; }
+            if (shot != Shoot.Free) Locked = false;
             Shot = acting = shot;
             fresh = true; flybySet = false; sceneAt = -1; lookYaw = lookPitch = 0;
         }
@@ -103,7 +105,7 @@ namespace R3.Game
 
         internal void Watch(int id) { Reeling = false; Follow(id); }
 
-        private void Follow(int id) { TargetId = id; fresh = true; flybySet = false; lookYaw = lookPitch = 0; }
+        private void Follow(int id) { TargetId = id; fresh = true; flybySet = false; lookYaw = lookPitch = lockShare = 0; }
 
         internal void Step(int direction)
         {
@@ -120,15 +122,20 @@ namespace R3.Game
             Plugin.Ui?.Say("No other player is flying now. Open the map to choose any unit.");
         }
 
-        internal void Save()
+        private readonly Keeper railKeeper;
+        internal string SavedAt { get; private set; } = "";
+        internal bool SaveFailing => railKeeper.Failing || reelKeeper.Failing;
+
+        internal void Save() => Saved(railKeeper.Save() | reelKeeper.Save());
+
+        internal void KeepSafe(float delta) => Saved(railKeeper.Tick(delta) | reelKeeper.Tick(delta));
+
+        private void Saved(bool wrote) { if (wrote) SavedAt = DateTime.Now.ToString("HH:mm:ss"); }
+
+        internal static void Troubled(string what, string problem)
         {
-            try
-            {
-                string file = Library.RailFile(stage.File);
-                if (Rail.Keys.Count > 0) File.WriteAllText(file, Rail.Save()); else if (File.Exists(file)) File.Delete(file);
-            }
-            catch (Exception e) { Plugin.Log.LogWarning("Camera path not saved: " + e.Message); }
-            SaveReel();
+            Plugin.Log.LogWarning(what + " not saved: " + problem);
+            Plugin.Ui?.Say("Your changes could not be saved: " + problem);
         }
 
         internal void Hold()
@@ -140,7 +147,7 @@ namespace R3.Game
         private void Film(CameraStateManager cam)
         {
             float delta = Mathf.Min(Clock.Delta, 0.1f), time = stage.Head.Time;
-            if (jumps != stage.Head.Jumps) { jumps = stage.Head.Jumps; fresh = true; flybySet = false; }
+            if (jumps != stage.Head.Jumps) { jumps = stage.Head.Jumps; fresh = true; flybySet = false; lockShare = 1; }
             Clip clip = Playing(time);
             StayWithPlayer(time);
             Actor target = Target;
@@ -176,15 +183,19 @@ namespace R3.Game
             {
                 case Shoot.Free:
                     if (acting != Shoot.Free) { if (fresh) { Vector3 e = facing.eulerAngles; yaw = e.y; pitch = Mathf.DeltaAngle(0, e.x); } }
-                    yaw += mx; pitch = Mathf.Clamp(pitch - my, -89, 89);
                     if (Plugin.Ui?.Typing != true) roll = Mathf.DeltaAngle(0, roll + ((Input.GetKey(KeyCode.Z) ? 1 : 0) - (Input.GetKey(KeyCode.X) ? 1 : 0)) * 40 * delta);
-                    Soften(delta);
-                    facing = Quaternion.Euler(softPitch, softYaw, roll);
                     if (wheel != 0 && Input.GetKey(KeyCode.LeftControl)) Settings.Fov.Value = Mathf.Clamp(Settings.Fov.Value * Mathf.Pow(0.92f, wheel), 5, 110);
                     else if (wheel != 0) Settings.FlySpeed.Value = Mathf.Clamp(Settings.FlySpeed.Value * Mathf.Pow(1.2f, wheel), 1, 2000);
                     Vector3 push = facing * Keys() * (Settings.FlySpeed.Value * (Input.GetKey(KeyCode.LeftShift) ? 5 : 1));
                     drift = Settings.Glide.Value < 0.01f ? push : Vector3.Lerp(drift, push, 1 - Mathf.Exp(-delta / (Settings.Glide.Value * 0.6f)));
                     place += (drift * delta).Plain();
+                    if (Locked && acting == Shoot.Free && Track(star, time, delta, mx, my, cam.mainCamera.aspect, ref facing)) Now = "Locked";
+                    else
+                    {
+                        yaw += mx; pitch = Mathf.Clamp(pitch - my, -89, 89);
+                        Soften(delta);
+                        facing = Quaternion.Euler(softPitch, softYaw, roll);
+                    }
                     fresh = false;
                     break;
                 case Shoot.Orbit:

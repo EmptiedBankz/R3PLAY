@@ -12,7 +12,7 @@ static class EditTests
 
     public static void Run(Action<string, bool> check)
     {
-        Turning(check); Path(check); Scenes(check); Shaking(check); Videos(check); Heads(check);
+        Turning(check); Path(check); Scenes(check); Shaking(check); Videos(check); Heads(check); Quietly(check); Keeping(check); Aiming(check);
     }
 
     static void Turning(Action<string, bool> check)
@@ -174,6 +174,55 @@ static class EditTests
         float Peak(float size, float far) { float most = 0; for (float t = 0; t < 12; t += 0.01f) most = Math.Max(most, Shaker.Blast(t, size, far).Length); return most; }
         check("near explosions shake more than far ones", Peak(100, 80) > 0.5f && Peak(100, 80) > Peak(100, 800) * 3 && Peak(100, 9000) == 0);
         check("the jolt waits for the sound", Shaker.Blast(0.9f, 100, 340).Length == 0 && Shaker.Blast(1.1f, 100, 340).Length > 0 && Shaker.Blast(5, 100, 340).Length == 0);
+    }
+
+    internal static void Quietly(Action<string, bool> check)
+    {
+        var q = new Quiet();
+        void Run(float seconds, bool touched, bool allowed) { for (float t = 0; t < seconds; t += 0.01f) q.Tick(0.01f, touched, allowed); }
+        Run(2.8f, false, true); check("menus stay for a moment", !q.Away);
+        Run(0.4f, false, true); check("menus fade when nothing is touched", q.Away);
+        q.Tick(0.01f, true, true); check("a touch brings them back at once", !q.Away);
+        Run(10, true, true); check("menus stay while something is held", !q.Away);
+        Run(10, false, false); check("menus stay while paused", !q.Away);
+        q.Moved(500, 500);
+        check("a shaking desk is not a movement", !q.Moved(502, 499) && !q.Moved(498, 501) && q.Moved(520, 500));
+        bool slow = false; for (int i = 0; i < 20; i++) slow |= q.Moved(520 + i, 500); check("a slow movement counts", slow);
+    }
+
+    static void Keeping(Action<string, bool> check)
+    {
+        string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "r3keeper-" + Guid.NewGuid().ToString("N")); System.IO.Directory.CreateDirectory(dir);
+        string file = System.IO.Path.Combine(dir, "a.r3edit"), now = ""; bool Good(string t) => t.StartsWith("ok");
+        string On(string f) => System.IO.File.Exists(f) ? System.IO.File.ReadAllText(f) : null;
+        var k = new Keeper(file, () => now);
+        check("nothing to save, nothing written", k.Read(Good) == null && !k.Tick(5) && On(file) == null);
+        now = "ok 1"; bool early = k.Tick(0.4f), late = k.Tick(0.7f);
+        check("a change saves itself within a second", !early && late && On(file) == "ok 1");
+        check("no writing without a change", !k.Tick(5) && !k.Save());
+        now = "ok 2"; k.Save(); check("the version before stays as a spare", On(file) == "ok 2" && On(file + ".bak") == "ok 1" && On(file + ".new") == null);
+        now = ""; k.Save(); check("removing everything leaves a spare", On(file) == null && On(file + ".bak") == "ok 2");
+        System.IO.File.WriteAllText(file, "broken"); now = "";
+        var again = new Keeper(file, () => now); check("a damaged file opens the spare and is put aside", again.Read(Good) == "ok 2" && On(file + ".damaged") == "broken");
+        now = "ok 3"; again.Save(); check("a damaged file never becomes the spare", On(file) == "ok 3" && On(file + ".bak") == "ok 2");
+        int said = 0; now = "ok 4"; again.Trouble = p => said++;
+        using (new System.IO.FileStream(file, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.None)) { again.Save(); again.Save(); }
+        check("a locked file is reported once and keeps its content", said == 1 && again.Failing && On(file) == "ok 3");
+        check("and is saved when it is free again", again.Tick(2) && !again.Failing && On(file) == "ok 4");
+        System.IO.Directory.Delete(dir, true);
+    }
+
+    static void Aiming(Action<string, bool> check)
+    {
+        float yaw = 5, pitch = 5; bool Near(float a, float b) => Math.Abs(a - b) < 0.05f;
+        check("looks east", Sight.To(new Vec(0, 0, 0), new Vec(100, 0, 0), ref yaw, ref pitch) && Near(yaw, 90) && Near(pitch, 0));
+        check("looks up to a plane", Sight.To(new Vec(10, 0, 10), new Vec(10, 100, 110), ref yaw, ref pitch) && Near(yaw, 0) && Near(pitch, -45));
+        yaw = 33; check("straight overhead does not spin", Sight.To(new Vec(0, 0, 0), new Vec(0, 100, 0), ref yaw, ref pitch) && yaw == 33 && Near(pitch, -90));
+        yaw = 7; pitch = 8; check("nothing to look at changes nothing", !Sight.To(new Vec(1, 2, 3), new Vec(1, 2, 3), ref yaw, ref pitch) && yaw == 7 && pitch == 8);
+        var reel = new Reel(); reel.Put(new Clip { Start = 1, Locked = true, Yaw = 12.5f, Actor = 4, Title = "land ing" }); reel.Put(new Clip { Start = 2, Title = "x" });
+        Reel back = Reel.Load(reel.Save());
+        check("a locked scene is remembered", back.Clips.Count == 2 && back.Clips[0].Locked && back.Clips[0].Yaw == 12.5f && back.Clips[0].Title == "land ing" && !back.Clips[1].Locked && back.Clips[1].Title == "x");
+        check("other scenes still open in older versions", reel.Save().Split('\n')[2].Split(' ').Length == 19);
     }
 
     static void Heads(Action<string, bool> check)

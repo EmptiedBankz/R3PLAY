@@ -14,6 +14,7 @@ namespace R3.Core
         public Vec Position;
         public Rot Rotation = Rot.Identity;
         public float Yaw, Pitch, Distance = 4;
+        public bool Locked;
         public Join Join;
         public int Look = -1;
         public bool Skip;
@@ -120,7 +121,7 @@ namespace R3.Core
             foreach (Clip c in clips)
                 text.Append(string.Join(" ", Array.ConvertAll(new[] { c.Start, c.Speed, c.Fov, c.Shot, c.Actor, c.Position.X, c.Position.Y, c.Position.Z,
                     c.Rotation.X, c.Rotation.Y, c.Rotation.Z, c.Rotation.W, c.Yaw, c.Pitch, c.Distance, (int)c.Join, c.Look, c.Skip ? 1 : 0 },
-                    v => v.ToString("R", CultureInfo.InvariantCulture)))).Append(" ~").Append(Uri.EscapeDataString(c.Title)).Append('\n');
+                    v => v.ToString("R", CultureInfo.InvariantCulture)))).Append(c.Locked ? " 1" : "").Append(" ~").Append(Uri.EscapeDataString(c.Title)).Append('\n');
             return text.ToString();
         }
 
@@ -132,13 +133,13 @@ namespace R3.Core
             for (int i = 1; i < lines.Length; i++)
             {
                 string[] p = lines[i].Trim().Split(' ');
-                if (p.Length != 19 || !Numbers.Read(p, 18, out float[] v)) continue;
+                if (p.Length != 19 && p.Length != 20 || !Numbers.Read(p, p.Length - 1, out float[] v)) continue;
                 reel.Put(new Clip
                 {
                     Start = Math.Max(0, v[0]), Speed = Math.Max(0.05f, Math.Min(16, v[1])), Fov = Math.Max(1, Math.Min(150, v[2])),
                     Shot = Math.Max(0, Math.Min(6, (int)v[3])), Actor = (int)v[4], Position = new Vec(v[5], v[6], v[7]), Rotation = new Rot(v[8], v[9], v[10], v[11]).Unit(),
                     Yaw = v[12], Pitch = v[13], Distance = Math.Max(0.6f, Math.Min(200, v[14])), Join = (Join)Math.Max(0, Math.Min(2, (int)v[15])),
-                    Look = Math.Max(-1, Math.Min(Looks.All.Length - 1, (int)v[16])), Skip = v[17] > 0.5f, Title = Uri.UnescapeDataString(p[18].TrimStart('~')),
+                    Look = Math.Max(-1, Math.Min(Looks.All.Length - 1, (int)v[16])), Skip = v[17] > 0.5f, Title = Uri.UnescapeDataString(p[p.Length - 1].TrimStart('~')), Locked = p.Length == 20 && v[18] > 0.5f,
                 });
             }
             return reel;

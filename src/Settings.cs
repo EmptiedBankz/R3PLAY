@@ -61,7 +61,7 @@ namespace R3
 
     internal static class Settings
     {
-        internal static ConfigEntry<bool> AutoRecord, RecordHead, FollowHead, FlightData, Tracers, Blasts, Trails, NameTags, Hints;
+        internal static ConfigEntry<bool> AutoRecord, RecordHead, FollowHead, FlightData, Tracers, Blasts, Trails, NameTags, Hints, FadeMenus;
         internal static ConfigEntry<int> SkipSeconds, Theme, RecPlace;
         internal static ConfigEntry<float> UiScale, RecX, RecY, LookSpeed, FlySpeed, Fov, Bars, Smoothing;
         internal static ConfigEntry<bool> Thirds, DirectWeapons, DirectShooters;
@@ -75,7 +75,7 @@ namespace R3
 
         internal static readonly List<KeyBind> Keys = new List<KeyBind>();
         internal static KeyBind Studio, Record, Hide, Marker, Play, Back, Forward, FrameBack, FrameForward, Slower, Faster, Reverse,
-            LoopIn, LoopOut, LoopOff, NextTarget, PreviousTarget, AddRail, AddScene, PlayEdit, BarsKey, LampsKey, SoundKey, MapKey;
+            LoopIn, LoopOut, LoopOff, NextTarget, PreviousTarget, AddRail, AddScene, PlayEdit, BarsKey, LampsKey, SoundKey, MapKey, LockKey;
         internal static readonly KeyBind[] Shots = new KeyBind[7];
 
         internal static void Load(ConfigFile file)
@@ -109,6 +109,7 @@ namespace R3
             RecX = file.Bind("Screen", "REC light across", 0.5f, new ConfigDescription("Where you dragged the REC light: 0 left, 1 right.", new AcceptableValueRange<float>(0f, 1f)));
             RecY = file.Bind("Screen", "REC light up", 1f, new ConfigDescription("Where you dragged the REC light: 0 bottom, 1 top.", new AcceptableValueRange<float>(0f, 1f)));
             Hints = file.Bind("Screen", "Hints", true, "Shows what a button does when you point at it.");
+            FadeMenus = file.Bind("Screen", "Fade menus while watching", true, "The menus fade out while a replay plays and you do not touch mouse or keyboard.");
             Fov = file.Bind("Camera", "Zoom", 60f, new ConfigDescription("Field of view in degrees.", new AcceptableValueRange<float>(5f, 110f)));
             LookSpeed = file.Bind("Camera", "Look speed", 1f, new ConfigDescription("Mouse look speed.", new AcceptableValueRange<float>(0.1f, 4f)));
             FlySpeed = file.Bind("Camera", "Fly speed", 60f, new ConfigDescription("Free camera speed in metres per second.", new AcceptableValueRange<float>(1f, 2000f)));
@@ -169,6 +170,7 @@ namespace R3
             LampsKey = Key(file, "Studio lights on or off", KeyCode.L);
             MapKey = Key(file, "Open or close the map", KeyCode.M);
             SoundKey = Key(file, "Sound on or off", KeyCode.N);
+            LockKey = Key(file, "Lock on to who I follow", KeyCode.T);
             if (layout.Value < 3)
             {
                 if (SoundKey.Entry.Value == KeyCode.M) SoundKey.Entry.Value = KeyCode.N;

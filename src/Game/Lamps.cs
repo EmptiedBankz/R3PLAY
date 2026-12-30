@@ -17,19 +17,14 @@ namespace R3.Game
         internal Lamps(Stage stage)
         {
             this.stage = stage;
-            try { string file = Library.LampFile(stage.File); if (File.Exists(file)) Set = LampSet.Load(File.ReadAllText(file)); }
+            keeper = new Keeper(Library.LampFile(stage.File), () => Set.Lamps.Count > 0 ? Set.Save() : "") { Trouble = p => CameraCrew.Troubled("Lights", p) };
+            try { Set = LampSet.Load(keeper.Read(t => LampSet.Load(t).Lamps.Count > 0)); }
             catch (Exception e) { Plugin.Log.LogWarning("Lights not loaded: " + e.Message); }
         }
 
-        internal void Save()
-        {
-            try
-            {
-                string file = Library.LampFile(stage.File);
-                if (Set.Lamps.Count > 0) File.WriteAllText(file, Set.Save()); else if (File.Exists(file)) File.Delete(file);
-            }
-            catch (Exception e) { Plugin.Log.LogWarning("Lights not saved: " + e.Message); }
-        }
+        private readonly Keeper keeper;
+        internal void Save() => keeper.Save();
+        internal void KeepSafe(float delta) => keeper.Tick(delta);
 
         internal string AddHere()
         {

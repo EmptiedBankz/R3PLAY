@@ -18,20 +18,13 @@ namespace R3.Game
         private bool gliding;
         private Vec glideFrom; private Quaternion glideTurn; private float glideFov;
 
+        private Keeper reelKeeper;
+
         private void LoadReel()
         {
-            try { string file = Library.ReelFile(stage.File); if (File.Exists(file)) Reel = Reel.Load(File.ReadAllText(file)); }
+            reelKeeper = new Keeper(Library.ReelFile(stage.File), () => Reel.Clips.Count > 0 ? Reel.Save() : "") { Trouble = p => Troubled("Edit", p) };
+            try { Reel = Reel.Load(reelKeeper.Read(t => Reel.Load(t).Clips.Count > 0)); }
             catch (Exception e) { Plugin.Log.LogWarning("Edit not loaded: " + e.Message); }
-        }
-
-        private void SaveReel()
-        {
-            try
-            {
-                string file = Library.ReelFile(stage.File);
-                if (Reel.Clips.Count > 0) File.WriteAllText(file, Reel.Save()); else if (File.Exists(file)) File.Delete(file);
-            }
-            catch (Exception e) { Plugin.Log.LogWarning("Edit not saved: " + e.Message); }
         }
 
         internal bool Where(int id, out Vec position, out Rot rotation)
@@ -84,7 +77,7 @@ namespace R3.Game
             clip.Speed = Reeling && at != null ? at.Speed : stage.Head.Speed;
             Reel.Put(clip);
             playing = null;
-            SaveReel();
+            Save();
             return clip;
         }
 
@@ -93,6 +86,8 @@ namespace R3.Game
             clip.Shot = (int)Shot; clip.Actor = TargetId; clip.Yaw = yaw; clip.Pitch = pitch; clip.Distance = distance;
             clip.Fov = Shot == Shoot.Free ? fov : Reeling && playing != null ? playing.Fov : Settings.Fov.Value;
             clip.Position = seen; clip.Rotation = aimed.Plain();
+            clip.Locked = Locked && Shot == Shoot.Free;
+            if (clip.Locked) { clip.Yaw = leanYaw; clip.Pitch = leanPitch; }
         }
 
         internal void PlayReel()
@@ -144,6 +139,8 @@ namespace R3.Game
             if (clip.Actor >= 0) TargetId = clip.Actor;
             Shot = acting = shot;
             yaw = clip.Yaw; pitch = clip.Pitch; distance = clip.Distance; roll = 0;
+            Locked = clip.Locked && shot == Shoot.Free;
+            if (Locked) { leanYaw = softLeanYaw = clip.Yaw; leanPitch = softLeanPitch = clip.Pitch; lockShare = 1; }
             if (shot == Shoot.Free)
             {
                 place = clip.Position;

@@ -57,6 +57,13 @@ namespace R3.Ui
             if (Crew == null) return;
             c.Buttons(("SCENES", () => { pathTab = videoTab = false; FillPage(); }, () => !pathTab && !videoTab), ("PATH", () => { pathTab = true; videoTab = false; FillPage(); }, () => pathTab), ("VIDEO", () => { pathTab = false; videoTab = true; FillPage(); }, () => videoTab));
             if (videoTab) VideoPage(c); else if (pathTab) PathPage(c); else ScenesPage(c);
+            if (videoTab) return;
+            TextMeshProUGUI safe = c.Note("", 24);
+            safe.gameObject.AddComponent<Live>().Tick = () =>
+            {
+                string say = Crew == null ? "" : Crew.SaveFailing ? "Not saved! The file cannot be written." : Crew.SavedAt.Length > 0 ? "Saved automatically at " + Crew.SavedAt : "Changes are saved automatically.";
+                if (safe.text != say) safe.text = say;
+            };
         }
 
         private void ScenesPage(Column c)
@@ -74,7 +81,7 @@ namespace R3.Ui
             for (int i = 0; i < clips.Count; i++)
             {
                 Clip clip = clips[i];
-                string text = $"{i + 1}.   {Playhead.Clock(clip.Start)}   " + (clip.Skip ? "Left out" : CameraCrew.ShotNames[clip.Shot] + (Mathf.Abs(clip.Speed - 1) > 0.01f ? "   " + clip.Speed.ToString("0.##") + "x" : ""));
+                string text = $"{i + 1}.   {Playhead.Clock(clip.Start)}   " + (clip.Skip ? "Left out" : CameraCrew.ShotNames[clip.Shot] + (clip.Locked ? ", locked on" : "") + (Mathf.Abs(clip.Speed - 1) > 0.01f ? "   " + clip.Speed.ToString("0.##") + "x" : ""));
                 Entry(c, text, () => pickedClip == clip, () => PickClip(clip), () => { crew.Reel.Remove(clip); if (pickedClip == clip) pickedClip = null; crew.Refresh(); crew.Save(); FillPage(); }, "Remove this scene");
             }
             int at = pickedClip == null ? -1 : IndexOf(clips, pickedClip);

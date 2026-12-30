@@ -204,6 +204,7 @@ namespace R3.Game
             Try("sound", () => voices.Tick(time, camera, jumped, forward));
             Try("screens", () => screens.Tick(time));
             Try("lights", () => Lamps.Tick(time));
+            Try("autosave", () => { Crew.KeepSafe(Time.unscaledDeltaTime); Lamps.KeepSafe(Time.unscaledDeltaTime); });
             before = time;
         }
 

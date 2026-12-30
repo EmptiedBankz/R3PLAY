@@ -85,7 +85,7 @@ namespace R3.Game
             catch (Exception e) { return "Could not delete it: " + e.Message; }
         }
 
-        private static readonly string[] Extras = { ".r3cam", ".r3light", ".r3edit" };
+        private static readonly string[] Extras = { ".r3cam", ".r3light", ".r3edit", ".r3cam.bak", ".r3light.bak", ".r3edit.bak", ".r3cam.damaged", ".r3light.damaged", ".r3edit.damaged" };
         internal static string ReelFile(string recording) => Path.ChangeExtension(recording, ".r3edit");
         internal static string LampFile(string recording) => Path.ChangeExtension(recording, ".r3light");
         internal static string RailFile(string recording) => Path.ChangeExtension(recording, ".r3cam");

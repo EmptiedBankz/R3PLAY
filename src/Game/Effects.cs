@@ -12,7 +12,7 @@ namespace R3.Game
 
         private sealed class Flame { internal GameObject Thing; internal DamageParticles Source; internal float NextSlow; }
         private sealed class Down { internal Ruin Ruin; internal GameObject Thing; internal List<GameObject> Rubble; internal Renderer[] Hidden; internal Transform Building; internal GameObject[] Wires; }
-        private sealed class Falling { internal Fall Path; internal GameObject Thing; internal ParticleSystem Smoke; internal Light Light; internal ParticleSystem[] All; internal float Next, Rate, Slow; }
+        private sealed class Falling { internal Fall Path; internal GameObject Thing; internal ParticleSystem Smoke; internal Light Light; internal ParticleSystem[] All; internal float Next, Rate, Slow, Tail = 6; internal bool Lent; }
 
         private readonly Stage stage;
         private readonly ModelBank bank;
@@ -70,7 +70,7 @@ namespace R3.Game
             if (forward && !jumped && Settings.Blasts.Value) Pops(before, time);
             Wrecks(time);
             Ruins(time, jumped || !forward);
-            Decoys(time, forward || jumped);
+            Decoys(time, forward || jumped, forward && !jumped);
         }
 
         internal GameObject Place(GameObject prefab, Vector3 at, Quaternion facing)
@@ -279,13 +279,13 @@ namespace R3.Game
             if (down.Thing != null) Object.Destroy(down.Thing);
         }
 
-        private void Decoys(float time, bool laying)
+        private void Decoys(float time, bool laying, bool steady)
         {
             const float longest = 40;
             List<Decoy> all = stage.Tape.Decoys;
             spent.Clear();
             foreach (var pair in decoys)
-                if (!Settings.Flares.Value || time < all[pair.Key].Time || time > all[pair.Key].Time + pair.Value.Path.Life + 6) spent.Add(pair.Key);
+                if (!Settings.Flares.Value || time < all[pair.Key].Time || time > all[pair.Key].Time + pair.Value.Path.Life + pair.Value.Tail) spent.Add(pair.Key);
             foreach (int key in spent) { if (decoys[key].Thing != null) Object.Destroy(decoys[key].Thing); decoys.Remove(key); }
             if (!Settings.Flares.Value) return;
             for (int i = 0; i < all.Count && all[i].Time <= time; i++)
@@ -294,11 +294,12 @@ namespace R3.Game
                 if (!decoys.TryGetValue(i, out Falling f))
                 {
                     if (decoys.Count >= 120) break;
-                    f = Drop(all[i]);
-                    if (f == null || time > all[i].Time + f.Path.Life + 6) { if (f != null) Object.Destroy(f.Thing); continue; }
+                    f = Drop(all[i], i);
+                    if (f == null || time > all[i].Time + f.Path.Life + f.Tail) { if (f != null) Object.Destroy(f.Thing); continue; }
                     decoys[i] = f;
                 }
                 float age = time - all[i].Time;
+                if (f.Lent) { FlareMod.Show(f.Thing, age, steady); continue; }
                 bool alight = age < f.Path.Life;
                 f.Thing.transform.position = Convert.ToLocal(f.Path.At(age));
                 if (f.Light != null) f.Light.enabled = alight;
@@ -316,7 +317,7 @@ namespace R3.Game
             }
         }
 
-        private Falling Drop(Decoy decoy)
+        private Falling Drop(Decoy decoy, int number)
         {
             GameObject prefab = Known(prefabs, decoy.Name);
             if (prefab == null) return null;
@@ -328,12 +329,11 @@ namespace R3.Game
             else return null;
             Sky sky = stage.Tape.SkyAt(decoy.Time);
             Vector3 wind = Quaternion.Euler(0, sky.WindHeading, 0) * Vector3.forward * sky.WindSpeed;
-            var made = new Falling
-            {
-                Path = new Fall(decoy.Position, decoy.Velocity, drag, wind.Plain(), Mathf.Min(burn, 30), (a, b) =>
-                    a.Y < 0 ? a : Physics.Linecast(Convert.ToLocal(a), Convert.ToLocal(b), out RaycastHit hit, PhysicsLayers.StaticsMask) ? Convert.ToWorld(hit.point + hit.normal * 0.1f) : (Vec?)null),
-                Rate = rate, Slow = Mathf.Max(1, slow), Thing = bank.Copy(prefab, stage.Ground),
-            };
+            var path = new Fall(decoy.Position, decoy.Velocity, drag, wind.Plain(), Mathf.Min(burn, 30), (a, b) =>
+                    a.Y < 0 ? a : Physics.Linecast(Convert.ToLocal(a), Convert.ToLocal(b), out RaycastHit hit, PhysicsLayers.StaticsMask) ? Convert.ToWorld(hit.point + hit.normal * 0.1f) : (Vec?)null);
+            GameObject lent = FlareMod.Make(prefab, stage.Ground, age => path.At(age).Unity(), path.Life, number);
+            if (lent != null) return new Falling { Path = path, Thing = lent, Lent = true, Tail = 9 };
+            var made = new Falling { Path = path, Rate = rate, Slow = Mathf.Max(1, slow), Thing = bank.Copy(prefab, stage.Ground) };
             made.Thing.transform.position = Convert.ToLocal(decoy.Position);
             made.Thing.SetActive(true);
             var twin = new ModelBank.Twin(bank, prefab, made.Thing.transform);

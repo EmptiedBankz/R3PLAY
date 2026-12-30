@@ -12,7 +12,7 @@ namespace R3
     [BepInPlugin(Id, "R3PLAY by EmptiedBankz", Version)]
     public sealed class Plugin : BaseUnityPlugin
     {
-        public const string Id = "emptiedbankz.r3play", Version = "1.1.0";
+        public const string Id = "emptiedbankz.r3play", Version = "1.2.0";
         internal static ManualLogSource Log;
         internal static Interface Ui;
         internal static Recorder Recorder;
@@ -90,6 +90,11 @@ namespace R3
                 if (errors == 50) { recorder.Stop(); errors = 0; Plugin.Ui.Say("Recording stopped after repeated errors. What was recorded is saved."); }
             }
         }
-        private void OnApplicationQuit() => Plugin.Recorder.Stop();
+        private void OnApplicationQuit()
+        {
+            Plugin.Recorder.Stop();
+            Stage.Current?.Crew.Save();
+            Stage.Current?.Lamps.Save();
+        }
     }
 }

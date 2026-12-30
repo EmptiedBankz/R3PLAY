@@ -27,6 +27,10 @@ namespace R3.Ui
         private object hintOwner;
         private Pad exitPad;
         private float exitUntil;
+        private readonly Quiet quiet = new Quiet();
+        private RectTransform screen;
+        private CanvasGroup veil;
+        private bool pointerGone;
         private bool OnMenu => FindMenu();
         private MainMenu menu;
         private float menuLook;
@@ -61,7 +65,9 @@ namespace R3.Ui
             scaler = canvasRect.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-            root = canvasRect;
+            screen = canvasRect;
+            root = Kit.Rect("Menus", screen).Fill();
+            veil = root.gameObject.AddComponent<CanvasGroup>();
             Build();
             StartCoroutine(Ends());
             Plugin.Log.LogInfo($"Interface built. Screen {Screen.width}x{Screen.height}");
@@ -74,7 +80,7 @@ namespace R3.Ui
         {
             if (Time.unscaledTime < reportAt) return;
             reportAt = float.MaxValue;
-            var canvas = root.GetComponent<Canvas>();
+            var canvas = screen.GetComponent<Canvas>();
             string text = $"On screen: canvas on={canvas.isActiveAndEnabled} order={canvas.sortingOrder} display={canvas.targetDisplay} scale={canvas.scaleFactor:0.00} size={root.rect.size} at {root.position}; page={open} items={page.childCount}";
             foreach (Slide s in new[] { header, panel, launch })
             {
@@ -94,10 +100,13 @@ namespace R3.Ui
             builtTheme = Settings.Theme.Value; builtMotion = Settings.Motion.Value; builtScale = Settings.UiScale.Value;
             Motion.Mode = Motion.Normal(builtMotion);
             scaler.referenceResolution = new Vector2(1920, 1080) / builtScale;
-            overlay = Kit.Rect("Overlays", root).Fill();
+            if (overlay != null) { overlay.gameObject.SetActive(false); Destroy(overlay.gameObject); }
+            overlay = Kit.Rect("Overlays", screen).Fill();
+            overlay.SetAsFirstSibling();
             BuildMovie(overlay);
             BuildFrame(overlay);
             BuildTags(overlay);
+            fading = new[] { guides.gameObject.AddComponent<CanvasGroup>(), tagRoot.gameObject.AddComponent<CanvasGroup>(), dotRoot.gameObject.AddComponent<CanvasGroup>() };
             BuildData();
             BuildHeader();
             BuildDeck();
@@ -334,6 +343,45 @@ namespace R3.Ui
             Meter.Menus.End();
         }
 
+        private CanvasGroup[] fading;
+
+        private void Fade(bool replay, bool visible)
+        {
+            Vector3 at = Input.mousePosition;
+            var board = UnityEngine.InputSystem.Keyboard.current;
+            bool inside = at.x >= 0 && at.y >= 0 && at.x < Screen.width && at.y < Screen.height;
+            bool moved = quiet.Moved(at.x, at.y) && (inside || Application.isFocused);
+            bool pressed = Application.isFocused && (Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.GetMouseButton(2) || Input.mouseScrollDelta != Vector2.zero
+                || board != null && board.anyKey.isPressed || Input.inputString.Length > 0);
+            bool touched = moved || pressed;
+            quiet.Tick(Time.unscaledDeltaTime, touched, replay && visible && Settings.FadeMenus.Value && Stage.Current.Head.Playing && !Typing && capture == null);
+            if (replay && !visible && veil.alpha < 1) foreach (Slide s in new[] { header, panel, deck, dataBox, toast }) s.Snap();
+            veil.alpha = Motion.Approach(veil.alpha, quiet.Away ? 0 : 1, Mathf.Min(0.05f, Time.unscaledDeltaTime), quiet.Away ? 0.8f : 0.2f);
+            veil.blocksRaycasts = !quiet.Away;
+            foreach (CanvasGroup g in fading) g.alpha = veil.alpha;
+            HoldPointer(replay && visible && Application.isFocused && Input.GetMouseButton(1) && !Input.GetMouseButtonDown(1) && !pressedOnUi);
+            if (quiet.Away || pointerHeld) { Cursor.visible = !Application.isFocused; pointerGone = true; }
+            else if (pointerGone) { pointerGone = false; CursorManager.Refresh(); }
+        }
+
+        private bool pointerHeld;
+        private PointerSpot pointerAt;
+        private struct PointerSpot { public int X, Y; }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetCursorPos(out PointerSpot at);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+
+        private void HoldPointer(bool looking)
+        {
+            if (looking == pointerHeld) return;
+            pointerHeld = looking;
+            if (looking) { GetCursorPos(out pointerAt); Cursor.lockState = CursorLockMode.Confined; }
+            else
+            {
+                Cursor.lockState = CursorLockMode.None;
+                if (Application.isFocused) SetCursorPos(pointerAt.X, pointerAt.Y);
+            }
+        }
+
         private void Run()
         {
             if (builtTheme != Settings.Theme.Value || builtMotion != Settings.Motion.Value || (builtScale != Settings.UiScale.Value && !Input.GetMouseButton(0))) Build();
@@ -356,7 +404,7 @@ namespace R3.Ui
             dataBox.Rest = new Vector2(24, deck.Shown ? DeckHeight + 16 : 24);
             launch.Shown = !shown && !busy && OnMenu;
             recBox.Shown = Plugin.Recorder.Running && Settings.RecPlace.Value != 5;
-            toast.Shown = Time.unscaledTime < toastUntil && !(hidden && replay);
+            toast.Shown = Time.unscaledTime < toastUntil && !(replay && (hidden || !shown));
             loading.Shown = busy && Stage.Doing.Length > 0;
             if (busy) loadingText.text = Stage.Doing;
             if (recordRoot.activeSelf == replay) recordRoot.SetActive(!replay);
@@ -367,11 +415,12 @@ namespace R3.Ui
             if (mapOpen) Stage.Current.Map.Tick();
             UpdateFrame(replay && !mapOpen);
             UpdateMovie(replay && !mapOpen);
-            UpdateDots(replay && visible);
+            UpdateDots(replay && visible && veil.alpha > 0);
             if (deck.gameObject.activeSelf) UpdatePegs();
-            UpdateTags(replay && visible && Settings.NameTags.Value);
+            UpdateTags(replay && visible && veil.alpha > 0 && Settings.NameTags.Value);
             if (hintBox.gameObject.activeSelf) PlaceHint();
             Cursors(replay, visible, mapOpen);
+            Fade(replay, visible);
             if (replay) Stage.Current.Crew.PointerTaken = Typing || mapOpen || (!Input.GetMouseButton(1) || pressedOnUi) && OverUi();
             if (Input.GetMouseButtonDown(1)) pressedOnUi = OverUi();
         }
@@ -449,6 +498,7 @@ namespace R3.Ui
             if (Settings.LoopOff.Pressed) head.ClearLoop();
             if (Settings.NextTarget.Pressed) crew.Step(1);
             if (Settings.PreviousTarget.Pressed) crew.Step(-1);
+            if (Settings.LockKey.Pressed) crew.Lock(!crew.Locked);
             if (Settings.AddRail.Pressed) AddPoint();
             if (Settings.AddScene.Pressed) AddScene();
             if (Settings.PlayEdit.Pressed) TogglePlay();
