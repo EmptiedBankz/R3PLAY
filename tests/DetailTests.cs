@@ -14,6 +14,13 @@ static class DetailTests
         l.Add(1, 10); l.Add(1.2f, 20); l.Add(9, 50); l.Add(8, 99);
         check("level blends quick changes and holds gaps", l.At(0.5f, 7) == 7 && Near(l.At(1.1f), 15, 0.01f) && l.At(5) == 20 && l.At(9) == 50 && l.At(99) == 50 && l.Count == 3);
 
+        var spots = new List<Hearth.Spot>();
+        for (int i = 0; i < 300; i++) spots.Add(new Hearth.Spot { Fire = new Fire { Id = i, Time = i }, Distance = 500 + i, Lit = i < 90 });
+        spots.Add(new Hearth.Spot { Fire = new Fire { Id = 900, Time = 999 }, Distance = 1200 });
+        spots.Add(new Hearth.Spot { Fire = new Fire { Id = 901, Time = 5 }, Distance = 30 });
+        Hearth.Choose(spots, 1000, 90);
+        check("a new crash is shown even with hundreds of old fires", spots.Count == 90 && spots.Exists(s => s.Fire.Id == 900));
+        check("the nearest fire comes first, far old ones go", spots[0].Fire.Id == 901 && !spots.Exists(s => s.Fire.Id == 299));
         var file = new MemoryStream();
         var w = new TapeWriter(file, new Dictionary<string, string>());
         w.Actor(new Actor { Id = 3, Model = "jet", Born = 0 });

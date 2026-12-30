@@ -96,17 +96,20 @@ namespace R3.Game
         {
             bool wanted = Settings.Fires.Value;
             cold.Clear();
-            foreach (var pair in flames) if (!wanted || !pair.Key.Burning(time) || pair.Value.Thing == null) cold.Add(pair.Key);
+            if (wanted) Choose(time, jumped);
+            foreach (var pair in flames) if (!wanted || !pair.Key.Burning(time) || pair.Value.Thing == null || !chosen.Contains(pair.Key)) cold.Add(pair.Key);
             foreach (Fire f in cold) { if (flames[f].Thing != null) Object.Destroy(flames[f].Thing); flames.Remove(f); }
             if (!wanted) return;
-            foreach (Fire fire in stage.Tape.Fires)
+            int lit = 0;
+            foreach (Hearth.Spot spot in spots)
             {
-                if (fire.Time > time) break;
+                Fire fire = spot.Fire;
                 if (!fire.Burning(time)) continue;
                 bool there = Where(fire, time, out Vector3 at, out Quaternion facing, out float speed);
                 if (!flames.TryGetValue(fire, out Flame flame))
                 {
-                    if (!there || flames.Count >= 90) continue;
+                    if (!there || !jumped && lit >= 15) continue;
+                    lit++;
                     flame = Light(fire, time, at, facing, speed);
                     if (flame == null) continue;
                     flames[fire] = flame;
@@ -120,6 +123,28 @@ namespace R3.Game
                 foreach (var part in flame.Source.systemBehaviours) part.Update(age, speed);
                 if (flame.Source.fireLight != null) flame.Source.fireLight.enabled = age < flame.Source.fireLifetime || flame.Source.fireLifetime <= 0;
             }
+        }
+
+        private const int MostFires = 90;
+        private readonly List<Hearth.Spot> spots = new List<Hearth.Spot>();
+        private readonly HashSet<Fire> chosen = new HashSet<Fire>();
+        private float nextChoice, chosenAt;
+
+        private void Choose(float time, bool jumped)
+        {
+            List<Fire> all = stage.Tape.Fires;
+            int low = 0, high = all.Count;
+            while (low < high) { int middle = (low + high) / 2; if (all[middle].Time <= time) low = middle + 1; else high = middle; }
+            bool started = low > 0 && all[low - 1].Time > chosenAt;
+            if (!jumped && !started && time >= chosenAt && Time.unscaledTime < nextChoice) return;
+            nextChoice = Time.unscaledTime + 0.3f; chosenAt = time;
+            Vector3 eyes = SceneSingleton<CameraStateManager>.i.mainCamera.transform.position;
+            spots.Clear(); chosen.Clear();
+            for (int i = 0; i < low; i++)
+                if (all[i].Burning(time) && Where(all[i], time, out Vector3 at, out _, out _))
+                    spots.Add(new Hearth.Spot { Fire = all[i], Distance = Vector3.Distance(at, eyes), Lit = flames.ContainsKey(all[i]) });
+            Hearth.Choose(spots, time, MostFires);
+            foreach (Hearth.Spot s in spots) chosen.Add(s.Fire);
         }
 
         private bool Where(Fire fire, float time, out Vector3 at, out Quaternion facing, out float speed)
@@ -156,7 +181,7 @@ namespace R3.Game
                 if (part.system == null) continue;
                 part.Initialize(speed);
                 part.fadeOpacity = Mathf.Clamp01(1 - Mathf.Max(0, age - part.duration) / Mathf.Max(0.5f, part.fadeDuration));
-                if (age > 1.5f && speed < 30) part.system.Simulate(Mathf.Min(age, 8), false, true);
+                if (age > 1.5f && speed < 30) part.system.Simulate(Mathf.Min(age, part.system.main.loop ? 8 : 20), false, true);
                 part.system.Play(false);
             }
             return new Flame { Thing = made, Source = source, NextSlow = time };

@@ -27,7 +27,7 @@
 
 ## Install
 1. Install [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) (the **win x64** version of 5.4, not 6) into your Nuclear Option folder. Start the game once, then close it.
-2. Download `R3PLAY-1.2.1.zip` from [Releases](../../releases/latest).
+2. Download `R3PLAY-1.2.2.zip` from [Releases](../../releases/latest).
 3. Open the zip and drag its `BepInEx` folder into your Nuclear Option folder. In Steam: right-click the game, **Manage**, **Browse local files**.
 4. Start the game. An **R3PLAY** button appears at the top right of the main menu.
 

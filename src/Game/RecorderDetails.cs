@@ -316,7 +316,7 @@ namespace R3.Game
 
         internal void Ignited(DamageParticles source)
         {
-            if (!Running || burning.Count > 400) return;
+            if (!Running || burning.Count > 2000) return;
             Transform t = source.transform, made = t;
             while (made != null && !made.name.EndsWith("(Clone)")) made = made.parent;
             var fire = new Fire { Id = nextFire++, Time = Elapsed, Name = (made != null ? made.name.Substring(0, made.name.Length - 7) : "") + "|" + Plain(t.name) };
