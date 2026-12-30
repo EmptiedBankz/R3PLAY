@@ -270,6 +270,30 @@ namespace R3.Game
             Object.Destroy(made, m.Size > 200f ? 240f : 30f);
         }
 
+        internal struct TracerLook { internal uint Key; internal float Speed, Size; internal Color Colour; }
+        private TracerLook[] looks;
+        private readonly Dictionary<int, TracerLook> sizes = new Dictionary<int, TracerLook>();
+
+        internal TracerLook Look(Shot shot)
+        {
+            if (looks == null)
+            {
+                var found = new List<TracerLook>();
+                foreach (Gun gun in Resources.FindObjectsOfTypeAll<Gun>())
+                {
+                    if (gun.info == null) continue;
+                    Color32 c = gun.tracerColor;
+                    found.Add(new TracerLook { Key = (uint)(c.r << 16 | c.g << 8 | c.b), Speed = gun.info.muzzleVelocity, Size = gun.tracerSize, Colour = gun.tracerColor });
+                }
+                looks = new List<TracerLook>(new HashSet<TracerLook>(found)).ToArray();
+            }
+            float speed = shot.Velocity.Length, nearest = float.MaxValue;
+            var best = new TracerLook { Size = 1, Colour = new Color(((shot.Colour >> 16) & 255) / 255f, ((shot.Colour >> 8) & 255) / 255f, (shot.Colour & 255) / 255f) * 4 };
+            foreach (TracerLook l in looks)
+                if (l.Key == shot.Colour && Mathf.Abs(l.Speed - speed) < nearest) { nearest = Mathf.Abs(l.Speed - speed); best = l; }
+            return best;
+        }
+
         private void Tracers(float time, Vector3 camera)
         {
             const float longest = 12f;
@@ -277,20 +301,21 @@ namespace R3.Game
             while (low < high) { int middle = (low + high) / 2; if (Tape.Shots[middle].Time < time - longest) low = middle + 1; else high = middle; }
             spent.Clear();
             foreach (int key in tracers.Keys) if (!Settings.Tracers.Value || Tape.Shots[key].Time > time || Tape.Shots[key].End < time) spent.Add(key);
-            foreach (int key in spent) { if (tracers[key] != null) BulletSim.ReleaseTracer(tracers[key]); tracers.Remove(key); }
+            foreach (int key in spent) { if (tracers[key] != null) BulletSim.ReleaseTracer(tracers[key]); tracers.Remove(key); sizes.Remove(key); }
             if (!Settings.Tracers.Value) return;
+            float fov = SceneSingleton<CameraStateManager>.i.mainCamera.fieldOfView;
             for (int i = low; i < Tape.Shots.Count && Tape.Shots[i].Time <= time; i++)
             {
                 Shot shot = Tape.Shots[i];
                 if (shot.End < time) continue;
                 Vector3 at = Convert.ToLocal(shot.At(time)), next = Convert.ToLocal(shot.At(time + 0.02f)), way = next - at;
                 if (way.sqrMagnitude < 0.0001f) continue;
-                float width = Mathf.Clamp((at - camera).magnitude * 0.0012f, 0.05f, 3f);
+                if (!sizes.TryGetValue(i, out TracerLook look)) sizes[i] = look = Look(shot);
+                float width = look.Size * 0.45f + Mathf.Sqrt((at - camera).magnitude) * 0.002f * fov;
                 if (!tracers.TryGetValue(i, out BulletSim.TracerView view) || view == null)
                 {
                     tracers[i] = view = BulletSim.GetTracer();
-                    var colour = new Color(((shot.Colour >> 16) & 255) / 255f, ((shot.Colour >> 8) & 255) / 255f, (shot.Colour & 255) / 255f);
-                    view.Setup(at, Quaternion.LookRotation(way), Vector3.one, colour);
+                    view.Setup(at, Quaternion.LookRotation(way), Vector3.one, look.Colour);
                 }
                 view.transform.SetPositionAndRotation(at, Quaternion.LookRotation(way));
                 view.transform.localScale = new Vector3(width, width, way.magnitude);
@@ -313,6 +338,7 @@ namespace R3.Game
             effects.Clear();
             foreach (BulletSim.TracerView t in tracers.Values) if (t != null) BulletSim.ReleaseTracer(t);
             tracers.Clear();
+            sizes.Clear();
         }
 
         internal Puppet Find(int id) => Puppets.TryGetValue(id, out Puppet p) ? p : null;

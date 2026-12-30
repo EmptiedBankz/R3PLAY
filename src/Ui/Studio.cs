@@ -81,7 +81,7 @@ namespace R3.Ui
             for (int i = 0; i < clips.Count; i++)
             {
                 Clip clip = clips[i];
-                string text = $"{i + 1}.   {Playhead.Clock(clip.Start)}   " + (clip.Skip ? "Left out" : CameraCrew.ShotNames[clip.Shot] + (clip.Locked ? ", locked on" : "") + (Mathf.Abs(clip.Speed - 1) > 0.01f ? "   " + clip.Speed.ToString("0.##") + "x" : ""));
+                string text = $"{i + 1}.   {Playhead.Clock(clip.Start)}   " + (clip.Skip ? "Left out" : CameraCrew.ShotNames[clip.Shot] + (clip.Locked ? ", tracking" : "") + (Mathf.Abs(clip.Speed - 1) > 0.01f ? "   " + clip.Speed.ToString("0.##") + "x" : ""));
                 Entry(c, text, () => pickedClip == clip, () => PickClip(clip), () => { crew.Reel.Remove(clip); if (pickedClip == clip) pickedClip = null; crew.Refresh(); crew.Save(); FillPage(); }, "Remove this scene");
             }
             int at = pickedClip == null ? -1 : IndexOf(clips, pickedClip);

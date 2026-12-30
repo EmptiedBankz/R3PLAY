@@ -27,6 +27,12 @@ namespace R3.Game
             Recorder.Current?.Exploded(__instance, armed, hitArmor, hitTerrain, normal);
     }
 
+    [HarmonyPatch(typeof(ChatBox), nameof(ChatBox.Open))]
+    internal static class ChatOpened
+    {
+        private static bool Prefix() => Stage.Current == null;
+    }
+
     [HarmonyPatch(typeof(DamageParticles), nameof(DamageParticles.Awake))]
     internal static class FireLit
     {

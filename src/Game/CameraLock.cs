@@ -17,7 +17,7 @@ namespace R3.Game
             if (Shot != Shoot.Free || Reeling) Pick(Shoot.Free);
             Locked = on;
             leanYaw = leanPitch = softLeanYaw = softLeanPitch = lockShare = 0;
-            Plugin.Ui?.Say(on ? "Locked on to " + Target.Name + ". Fly or stay where you are." : "Lock off.");
+            Plugin.Ui?.Say(on ? "Tracking " + Target.Name + ". Fly or stay where you are." : "Tracking off.");
         }
 
         private bool Track(Puppet star, float time, float delta, float mx, float my, float aspect, ref Quaternion facing)

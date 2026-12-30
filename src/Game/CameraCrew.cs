@@ -189,7 +189,7 @@ namespace R3.Game
                     Vector3 push = facing * Keys() * (Settings.FlySpeed.Value * (Input.GetKey(KeyCode.LeftShift) ? 5 : 1));
                     drift = Settings.Glide.Value < 0.01f ? push : Vector3.Lerp(drift, push, 1 - Mathf.Exp(-delta / (Settings.Glide.Value * 0.6f)));
                     place += (drift * delta).Plain();
-                    if (Locked && acting == Shoot.Free && Track(star, time, delta, mx, my, cam.mainCamera.aspect, ref facing)) Now = "Locked";
+                    if (Locked && acting == Shoot.Free && Track(star, time, delta, mx, my, cam.mainCamera.aspect, ref facing)) Now = "Tracking";
                     else
                     {
                         yaw += mx; pitch = Mathf.Clamp(pitch - my, -89, 89);

@@ -214,6 +214,11 @@ static class EditTests
 
     static void Aiming(Action<string, bool> check)
     {
+        var flash = new Track(); void At(float t, bool on) => flash.Add(new Pose(t, default, Rot.Identity, on ? NodeState.Active | NodeState.Emitting : NodeState.Active));
+        At(0, false); At(1, true); At(1.05f, false); At(1.1f, true); At(1.2f, false); At(5, true); At(5.1f, false);
+        var spells = Spells.Of(flash, 0.2f);
+        check("muzzle flashes become bursts", spells.Count == 2 && spells[0].Start == 1 && spells[0].End == 1.2f && spells[1].Start == 5 && spells[1].End == 5.1f);
+        check("no flashes, no bursts", Spells.Of(new Track(), 0.2f).Count == 0);
         float yaw = 5, pitch = 5; bool Near(float a, float b) => Math.Abs(a - b) < 0.05f;
         check("looks east", Sight.To(new Vec(0, 0, 0), new Vec(100, 0, 0), ref yaw, ref pitch) && Near(yaw, 90) && Near(pitch, 0));
         check("looks up to a plane", Sight.To(new Vec(10, 0, 10), new Vec(10, 100, 110), ref yaw, ref pitch) && Near(yaw, 0) && Near(pitch, -45));

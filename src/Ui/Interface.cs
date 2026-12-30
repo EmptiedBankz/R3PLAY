@@ -42,7 +42,8 @@ namespace R3.Ui
             {
                 if (Export.Running) return true;
                 GameObject picked = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-                return picked != null && picked.TryGetComponent(out TMP_InputField field) && field.isFocused;
+                if (picked == null || !picked.TryGetComponent(out TMP_InputField field) || !field.isFocused) return false;
+                return !Replaying || picked.transform.IsChildOf(transform);
             }
         }
 

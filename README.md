@@ -18,7 +18,7 @@
 - A **Director** camera that films your flight by itself: it follows your weapons to the target and shows enemies just before they fire
 - Head tracking (TrackIR and similar) recorded and played back in the cockpit
 - Working cockpit screens, engine and gun sounds, fires, damage, wrecks, destroyed buildings and flares
-- **Lock on**: park the free camera by the runway, or fly it around, and it keeps looking at the plane you follow
+- **Tracking camera**: park the free camera by the runway, or fly it around, and it keeps looking at the plane you follow
 - Camera paths that can follow a plane, camera smoothness and camera shake
 - Nine looks, such as Cinematic, Golden, War film and Black & white
 - Menus fade out while you watch and come back when you move the mouse
@@ -27,7 +27,7 @@
 
 ## Install
 1. Install [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) (the **win x64** version of 5.4, not 6) into your Nuclear Option folder. Start the game once, then close it.
-2. Download `R3PLAY-1.2.0.zip` from [Releases](../../releases/latest).
+2. Download `R3PLAY-1.2.1.zip` from [Releases](../../releases/latest).
 3. Open the zip and drag its `BepInEx` folder into your Nuclear Option folder. In Steam: right-click the game, **Manage**, **Browse local files**.
 4. Start the game. An **R3PLAY** button appears at the top right of the main menu.
 
@@ -64,12 +64,12 @@ The replay plays slowly while it saves, but the video is smooth. Press **Esc** t
 | K | Add a camera path point |
 | V | Add a scene to your edit |
 | P | Play or stop your edit |
-| T | Lock the free camera on to who you follow |
+| T | Tracking camera: the free camera keeps looking at who you follow |
 | Z / X | Tilt the free camera |
 | Ctrl + mouse wheel | Zoom |
 | F10 | Hide or show everything |
 | B / L / N | Black bars / studio lights / sound |
-| Hold right mouse | Look around, or move the plane in the picture while locked on |
+| Hold right mouse | Look around, or move the plane in the picture while tracking |
 | Mouse wheel | Zoom, or free camera speed |
 | W A S D, Q / E, Shift | Move the free camera, down / up, faster |
 

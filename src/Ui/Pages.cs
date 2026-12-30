@@ -97,7 +97,7 @@ namespace R3.Ui
             (string, Action, Func<bool>) Shot(Shoot s) => (CameraCrew.ShotNames[(int)s], () => crew.Pick(s), () => crew.Shot == s);
             c.Buttons(Shot(Shoot.Orbit), Shot(Shoot.Chase), Shot(Shoot.Cockpit), Shot(Shoot.Flyby));
             c.Buttons(Shot(Shoot.Free), Shot(Shoot.Path), Shot(Shoot.Auto));
-            c.Toggle("Lock on to who I follow (" + Settings.LockKey.Name + ")", () => crew.Locked, crew.Lock, "The free camera stays where you put it, or flies, and always looks at the unit you follow");
+            c.Toggle("Tracking camera (" + Settings.LockKey.Name + ")", () => crew.Locked, crew.Lock, "Stand still or fly with W A S D: the free camera keeps looking at the unit you follow");
             c.Note("Hold the right mouse button to look around. The wheel zooms. The free camera flies with W A S D.", 44);
             c.Slider("Zoom", 5, 110, () => Settings.Fov.Value, v => Settings.Fov.Value = Mathf.Round(v), v => v.ToString("0") + "\u00b0");
             c.Slider("Smoothness", 0, 1.5f, () => Settings.Glide.Value, v => Settings.Glide.Value = v, v => v < 0.01f ? "off" : (v / 1.5f * 100).ToString("0") + "%");

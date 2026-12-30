@@ -15,6 +15,8 @@ namespace R3.Game
         public ParticleSystem[] Trails = new ParticleSystem[0];
         public Transform[] TrailFrom = new Transform[0];
         public float[] TrailStep = new float[0], TrailDelay = new float[0], TrailLife = new float[0];
+        public float[] TrailThick = new float[0], TrailThin = new float[0], TrailSize = new float[0];
+        public ParticleSystem[] Drifting = new ParticleSystem[0];
     }
 
     internal sealed class ModelBank
@@ -29,7 +31,19 @@ namespace R3.Game
             shelf.SetActive(false);
         }
 
-        internal GameObject Copy(GameObject prefab, Transform parent) => Object.Instantiate(Ready(prefab), parent);
+        internal GameObject Copy(GameObject prefab, Transform parent)
+        {
+            GameObject copy = Object.Instantiate(Ready(prefab), parent);
+            if (copy.TryGetComponent(out PuppetParts parts))
+                foreach (ParticleSystem smoke in parts.Drifting)
+                {
+                    if (smoke == null) continue;
+                    ParticleSystem.MainModule main = smoke.main;
+                    main.simulationSpace = ParticleSystemSimulationSpace.Custom;
+                    main.customSimulationSpace = Datum.origin;
+                }
+            return copy;
+        }
 
         internal GameObject Ready(GameObject prefab)
         {
@@ -93,6 +107,12 @@ namespace R3.Game
                     }
                 parts.Points = points.ToArray(); parts.PointKeys = keys.ToArray();
             }
+            var drifting = new List<ParticleSystem>();
+            foreach (SetGlobalParticles world in copy.GetComponentsInChildren<SetGlobalParticles>(true)) if (world.systems != null) drifting.AddRange(world.systems);
+            foreach (VaporEffect vapour in copy.GetComponentsInChildren<VaporEffect>(true))
+                if (vapour.emitters != null) foreach (VaporEmitter e in vapour.emitters) if (e != null && !e.localSpace) drifting.Add(e.particles);
+            drifting.RemoveAll(s => s == null);
+            parts.Drifting = drifting.ToArray();
             var trails = new List<TrailEmitter>();
             foreach (TrailEmitter trail in copy.GetComponentsInChildren<TrailEmitter>(true))
                 if (trail.trailSystem != null && trail.emitTransform != null) trails.Add(trail);
@@ -101,6 +121,9 @@ namespace R3.Game
             parts.TrailStep = trails.ConvertAll(t => Mathf.Max(2f, t.segmentLength)).ToArray();
             parts.TrailDelay = trails.ConvertAll(t => t.emitDelay).ToArray();
             parts.TrailLife = trails.ConvertAll(t => t.emitLifetime).ToArray();
+            parts.TrailThick = trails.ConvertAll(t => t.opacity).ToArray();
+            parts.TrailThin = trails.ConvertAll(t => t.opacityVariation).ToArray();
+            parts.TrailSize = trails.ConvertAll(t => t.scaleVariation).ToArray();
         }
 
         internal static int PointKey(int set, int point) => set * 256 + point;

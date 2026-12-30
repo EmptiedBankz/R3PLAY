@@ -170,7 +170,7 @@ namespace R3
             LampsKey = Key(file, "Studio lights on or off", KeyCode.L);
             MapKey = Key(file, "Open or close the map", KeyCode.M);
             SoundKey = Key(file, "Sound on or off", KeyCode.N);
-            LockKey = Key(file, "Lock on to who I follow", KeyCode.T);
+            LockKey = Key(file, "Tracking camera", KeyCode.T);
             if (layout.Value < 3)
             {
                 if (SoundKey.Entry.Value == KeyCode.M) SoundKey.Entry.Value = KeyCode.N;

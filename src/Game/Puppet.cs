@@ -38,6 +38,7 @@ namespace R3.Game
         internal Transform Piece(int node) => node >= 0 && node < pieces.Length ? pieces[node] : null;
         internal Renderer Skin(int node) => node >= 0 && node < renderers.Length ? renderers[node] : null;
         internal Transform Source(int node) => node >= 0 && node < sources.Count ? sources[node] : null;
+        internal int Sources => sources.Count;
         internal void Own(Material material) { if (!materials.Contains(material)) materials.Add(material); }
         internal void Refresh() { for (int i = 0; i < shown.Length; i++) shown[i] = -1; skip = 0; }
 
@@ -165,13 +166,20 @@ namespace R3.Game
                 if (jumped) { trail.Clear(false); trailAt[i] = Mathf.Max(start, time - Mathf.Min(life, 20f)); }
                 if (trailAt[i] < start) trailAt[i] = start;
                 float until = Mathf.Min(time, stop);
-                for (int guard = 0; guard < 400 && trailAt[i] < until; guard++)
+                for (int guard = 0; guard < 400 * Closer && trailAt[i] < until; guard++)
                 {
                     float speed = Mathf.Max(30f, Actor.Body.Velocity(trailAt[i]).Length);
                     var puff = new ParticleSystem.EmitParams { position = Actor.Body.At(trailAt[i], true).Position.Unity(), velocity = Vector3.zero };
                     float left = life - (time - trailAt[i]);
-                    if (left > 0.1f) { puff.startLifetime = left; trail.Emit(puff, 1); }
-                    trailAt[i] += Parts.TrailStep[i] / speed;
+                    if (left > 0.1f)
+                    {
+                        puff.startLifetime = left;
+                        float thick = Mathf.Clamp01(Parts.TrailThick[i] * (1 - Parts.TrailThin[i] * UnityEngine.Random.value));
+                        puff.startColor = new Color(1, 1, 1, 1 - Mathf.Pow(1 - Mathf.Min(thick, 0.97f), 1.6f / Closer));
+                        puff.startSize = trail.main.startSizeMultiplier * (1 - Parts.TrailSize[i] * UnityEngine.Random.value);
+                        trail.Emit(puff, 1);
+                    }
+                    trailAt[i] += Parts.TrailStep[i] / Closer / speed;
                 }
             }
         }
@@ -181,6 +189,8 @@ namespace R3.Game
             foreach (ParticleSystem trail in Parts.Trails) if (trail != null) trail.Clear(false);
             foreach (ParticleSystem s in smoke) if (s != null) { s.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear); }
         }
+
+        private const int Closer = 3;
 
         private static void SetUpTrail(ParticleSystem trail, Transform stage)
         {
@@ -192,6 +202,7 @@ namespace R3.Game
             main.loop = true;
             ParticleSystem.EmissionModule emission = trail.emission;
             emission.enabled = false;
+            main.maxParticles *= Closer;
         }
 
         internal void Seat(bool within)

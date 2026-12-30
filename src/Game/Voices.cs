@@ -269,14 +269,34 @@ namespace R3.Game
             }
         }
 
+        private static void Flashes(Puppet p, Dictionary<int, List<Burst>> bursts)
+        {
+            var known = new HashSet<Gun>();
+            foreach (int node in bursts.Keys) if (p.Source(node) != null && p.Source(node).TryGetComponent(out Gun recorded)) known.Add(recorded);
+            for (int node = 0; node < p.Sources; node++)
+            {
+                Transform flash = p.Source(node);
+                if (flash == null || !flash.TryGetComponent(out ParticleSystem system) || !p.Actor.Nodes.TryGetValue(node, out Track track)) continue;
+                Gun gun = flash.GetComponentInParent<Gun>(true);
+                if (gun == null || gun.muzzleParticles == null || Array.IndexOf(gun.muzzleParticles, system) < 0 || !known.Add(gun)) continue;
+                List<Burst> list = Spells.Of(track, Mathf.Max(0.2f, gun.fireRate > 0 ? 120f / gun.fireRate : 0));
+                for (int i = 0; i < list.Count; i++) { Burst b = list[i]; b.Node = node; list[i] = b; }
+                if (list.Count > 0) bursts[node] = list;
+            }
+        }
+
         private void Guns(Puppet p, Choir choir)
         {
             var bursts = new Dictionary<int, List<Burst>>();
             foreach (Burst b in p.Actor.Bursts) { if (!bursts.TryGetValue(b.Node, out var list)) bursts[b.Node] = list = new List<Burst>(); list.Add(b); }
+            Flashes(p, bursts);
             foreach (var pair in bursts)
             {
                 Transform model = p.Source(pair.Key);
-                if (model == null || !model.TryGetComponent(out Gun gun)) continue;
+                Gun gun = null;
+                if (model != null && !model.TryGetComponent(out gun)) gun = model.GetComponentInParent<Gun>(true);
+                if (gun == null) continue;
+                model = gun.transform;
                 AudioSource[] sources = model.GetComponents<AudioSource>();
                 ModelBank.Twin twin = p.Twins.Find(t => t.Of(model) != null);
                 if (sources.Length == 0 || twin == null) continue;
